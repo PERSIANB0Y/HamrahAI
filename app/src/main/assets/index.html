@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <meta name="theme-color" content="#080d19">
+    <title>همراه AI</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app-shell">
+
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-logo">AI</div>
+            <div>
+                <h1>همراه AI</h1>
+                <p>هوش مصنوعی، همیشه همراه تو</p>
+            </div>
+        </div>
+        <button class="profile-button" data-page="profile" aria-label="پروفایل">◉</button>
+    </header>
+
+    <main id="app-content">
+
+        <section class="page active" id="home">
+            <div class="hero-card">
+                <div class="eyebrow"><span class="live-dot"></span> شبکه همراه AI</div>
+                <h2>قدرت هوش مصنوعی،<br>در دستان تو</h2>
+                <p>دستگاهت را به بخشی از آینده هوش مصنوعی تبدیل کن.</p>
+                <div class="node-status">
+                    <span class="status-indicator"></span>
+                    گره دستگاه هنوز فعال نشده است
+                </div>
+            </div>
+
+            <div class="section-heading">
+                <h2>شروع کار</h2>
+                <span>انتخاب کن</span>
+            </div>
+
+            <button class="action-card" data-page="local">
+                <span class="action-icon cyan">✦</span>
+                <span class="action-copy">
+                    <strong>هوش مصنوعی محلی</strong>
+                    <small>اجرای مدل هوش مصنوعی روی گوشی، حتی بدون اینترنت</small>
+                    <em>موتور هوش مصنوعی هنوز نصب نشده</em>
+                </span>
+                <span class="card-arrow">‹</span>
+            </button>
+
+            <button class="action-card" data-page="network">
+                <span class="action-icon purple">⌘</span>
+                <span class="action-copy">
+                    <strong>مشارکت در شبکه</strong>
+                    <small>کمک به شبکه هوش مصنوعی با توان پردازشی دستگاه</small>
+                    <em>اتصال به شبکه هنوز راه‌اندازی نشده</em>
+                </span>
+                <span class="card-arrow">‹</span>
+            </button>
+
+            <div class="section-heading">
+                <h2>وضعیت دستگاه</h2>
+                <span>نمای کلی</span>
+            </div>
+
+            <div class="status-grid">
+                <div class="metric-card">
+                    <small>وضعیت گره</small>
+                    <strong class="warning">متوقف</strong>
+                </div>
+                <div class="metric-card">
+                    <small>موتور محلی</small>
+                    <strong>آماده‌نشده</strong>
+                </div>
+                <div class="metric-card">
+                    <small>وظایف پردازشی</small>
+                    <strong>۰</strong>
+                </div>
+                <div class="metric-card">
+                    <small>پاداش تأییدشده</small>
+                    <strong>۰</strong>
+                </div>
+            </div>
+
+            <p class="footnote">اطلاعات عملکرد واقعی دستگاه پس از اتصال به سرویس مربوطه نمایش داده می‌شود.</p>
+        </section>
+
+        <section class="page" id="local">
+            <div class="page-heading">
+                <span class="eyebrow">LOCAL AI</span>
+                <h2>هوش مصنوعی محلی</h2>
+                <p>مدل‌های هوش مصنوعی را مستقیماً روی گوشی اجرا کن.</p>
+            </div>
+            <div class="feature-panel">
+                <div class="big-icon cyan">✦</div>
+                <h3>موتور محلی آماده نیست</h3>
+                <p>در نسخه‌های بعدی، موتور llama.cpp و امکان دانلود و اجرای مدل‌ها اضافه خواهد شد.</p>
+                <span class="state-pill">هنوز راه‌اندازی نشده</span>
+            </div>
+        </section>
+
+        <section class="page" id="network">
+            <div class="page-heading">
+                <span class="eyebrow">DISTRIBUTED NETWORK</span>
+                <h2>شبکه همراه AI</h2>
+                <p>مشارکت در پردازش توزیع‌شده هوش مصنوعی.</p>
+            </div>
+            <div class="feature-panel">
+                <div class="big-icon purple">⌘</div>
+                <h3>اتصال شبکه برقرار نیست</h3>
+                <p>برای شروع مشارکت، زیرساخت سرور، احراز هویت گره و سیستم تأیید وظایف لازم است.</p>
+                <span class="state-pill">گره متوقف است</span>
+            </div>
+        </section>
+
+        <section class="page" id="performance">
+            <div class="page-heading">
+                <span class="eyebrow">DEVICE MONITOR</span>
+                <h2>عملکرد دستگاه</h2>
+                <p>نمایش وضعیت منابع سخت‌افزاری گوشی.</p>
+            </div>
+            <div class="feature-panel">
+                <div class="big-icon cyan">▥</div>
+                <h3>داده‌های زنده هنوز متصل نیستند</h3>
+                <p>اطلاعات CPU، حافظه، دما و باتری را در مرحله بعد از Android دریافت می‌کنیم.</p>
+                <span class="state-pill">در انتظار اتصال به اندروید</span>
+            </div>
+        </section>
+
+        <section class="page" id="wallet">
+            <div class="page-heading">
+                <span class="eyebrow">REWARDS</span>
+                <h2>کیف پول</h2>
+                <p>مدیریت پاداش‌ها و تراکنش‌های تأییدشده.</p>
+            </div>
+            <div class="feature-panel">
+                <div class="big-icon purple">◈</div>
+                <h3>هنوز پاداشی ثبت نشده</h3>
+                <p>فقط پاداش‌های واقعی و تأییدشده شبکه در این قسمت نمایش داده می‌شوند.</p>
+                <span class="state-pill">موجودی: ۰</span>
+            </div>
+        </section>
+
+        <section class="page" id="profile">
+            <div class="page-heading">
+                <span class="eyebrow">ACCOUNT</span>
+                <h2>پروفایل</h2>
+                <p>تنظیمات و اطلاعات برنامه.</p>
+            </div>
+            <div class="feature-panel">
+                <div class="big-icon cyan">◉</div>
+                <h3>پروفایل دستگاه</h3>
+                <p>شناسه دستگاه و تنظیمات حساب در نسخه‌های بعدی اضافه می‌شوند.</p>
+                <span class="state-pill">حساب متصل نیست</span>
+            </div>
+        </section>
+
+    </main>
+
+    <nav class="bottom-nav" aria-label="منوی اصلی">
+        <button class="nav-item active" data-page="home"><span>⌂</span><small>خانه</small></button>
+        <button class="nav-item" data-page="local"><span>✦</span><small>هوش محلی</small></button>
+        <button class="nav-item" data-page="network"><span>⌘</span><small>شبکه</small></button>
+        <button class="nav-item" data-page="performance"><span>▥</span><small>عملکرد</small></button>
+        <button class="nav-item" data-page="wallet"><span>◈</span><small>کیف پول</small></button>
+    </nav>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
