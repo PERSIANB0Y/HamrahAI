@@ -1,0 +1,62 @@
+name: Build Windows Android SDK Bundle
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk:
+    runs-on: windows-latest
+
+    env:
+      ANDROID_HOME: C:\Android\android-sdk
+      ANDROID_SDK_ROOT: C:\Android\android-sdk
+
+    steps:
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: >-
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            ndk;27.2.12479018
+            cmake;3.22.1
+            emulator
+            system-images;android-35;google_apis;x86_64
+
+      - name: Verify SDK packages
+        shell: pwsh
+        run: |
+          $SDK = $env:ANDROID_SDK_ROOT
+
+          $Required = @(
+            "platform-tools",
+            "platforms\android-35",
+            "build-tools\35.0.0",
+            "ndk\27.2.12479018",
+            "cmake\3.22.1",
+            "emulator",
+            "system-images\android-35\google_apis\x86_64"
+          )
+
+          foreach ($Item in $Required) {
+            $Path = Join-Path $SDK $Item
+
+            if (!(Test-Path $Path)) {
+              throw "Missing SDK component: $Item"
+            }
+
+            Write-Host "OK: $Item"
+          }
+
+      - name: Upload Windows SDK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HamrahAI-Windows-Android-SDK
+          path: C:\Android\android-sdk\
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
