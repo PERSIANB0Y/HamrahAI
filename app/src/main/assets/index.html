@@ -45,7 +45,7 @@
                 <span class="action-copy">
                     <strong>هوش مصنوعی محلی</strong>
                     <small>اجرای مدل هوش مصنوعی روی گوشی، حتی بدون اینترنت</small>
-                    <em>موتور هوش مصنوعی هنوز نصب نشده</em>
+                    <em id="homeModelStatus">موتور در انتظار بارگذاری مدل</em>
                 </span>
                 <span class="card-arrow">‹</span>
             </button>
@@ -55,7 +55,7 @@
                 <span class="action-copy">
                     <strong>مشارکت در شبکه</strong>
                     <small>کمک به شبکه هوش مصنوعی با توان پردازشی دستگاه</small>
-                    <em>اتصال به شبکه هنوز راه‌اندازی نشده</em>
+                    <em>زیرساخت شبکه هنوز راه‌اندازی نشده</em>
                 </span>
                 <span class="card-arrow">‹</span>
             </button>
@@ -72,7 +72,7 @@
                 </div>
                 <div class="metric-card">
                     <small>موتور محلی</small>
-                    <strong>آماده‌نشده</strong>
+                    <strong id="homeEngineStatus">آماده‌نشده</strong>
                 </div>
                 <div class="metric-card">
                     <small>وظایف پردازشی</small>
@@ -89,16 +89,52 @@
 
         <section class="page" id="local">
             <div class="page-heading">
-                <span class="eyebrow">LOCAL AI</span>
+                <span class="eyebrow">LOCAL AI · LLAMA.CPP</span>
                 <h2>هوش مصنوعی محلی</h2>
-                <p>مدل‌های هوش مصنوعی را مستقیماً روی گوشی اجرا کن.</p>
+                <p>یک فایل مدل GGUF را انتخاب کن و مستقیماً روی گوشی اجرا کن.</p>
             </div>
-            <div class="feature-panel">
-                <div class="big-icon cyan">✦</div>
-                <h3>موتور محلی آماده نیست</h3>
-                <p>در نسخه‌های بعدی، موتور llama.cpp و امکان دانلود و اجرای مدل‌ها اضافه خواهد شد.</p>
-                <span class="state-pill">هنوز راه‌اندازی نشده</span>
+
+            <div class="engine-panel">
+                <div class="engine-topline">
+                    <div class="engine-mark">✦</div>
+                    <div class="engine-copy">
+                        <strong id="modelTitle">هیچ مدلی بارگذاری نشده</strong>
+                        <small id="modelDetails">موتور llama.cpp آمادهٔ انتخاب مدل است.</small>
+                    </div>
+                    <span class="engine-state" id="engineState">آماده</span>
+                </div>
+
+                <button class="primary-button" id="chooseModelButton" type="button">انتخاب فایل مدل GGUF</button>
+                <div class="progress-wrap" id="modelProgressWrap" hidden>
+                    <div class="progress-track"><div id="modelProgressBar" class="progress-bar"></div></div>
+                    <small id="modelProgressText">در حال آماده‌سازی…</small>
+                </div>
+                <p class="storage-note">فایل مدل در فضای خصوصی برنامه کپی می‌شود. برای مدل‌های بزرگ، فضای خالی کافی و RAM مناسب لازم است. فعلاً مدل‌های تک‌فایلی GGUF پشتیبانی می‌شوند.</p>
             </div>
+
+            <div class="chat-heading">
+                <div>
+                    <h3>گفت‌وگو با مدل</h3>
+                    <small>پردازش روی خود گوشی · بدون ارسال پیام به سرور</small>
+                </div>
+                <span class="local-dot"></span>
+            </div>
+
+            <div id="chatMessages" class="chat-messages" aria-live="polite">
+                <div class="chat-empty" id="chatEmpty">بعد از بارگذاری مدل، پیام خودت را اینجا بنویس.</div>
+            </div>
+
+            <form id="chatForm" class="chat-form">
+                <textarea id="chatInput" rows="2" maxlength="6000" placeholder="پیامت را بنویس…" aria-label="متن پیام"></textarea>
+                <div class="chat-actions">
+                    <small>حداکثر ۶۰۰۰ نویسه</small>
+                    <div class="chat-action-buttons">
+                        <button id="stopButton" class="stop-button" type="button" hidden>توقف</button>
+                        <button id="sendButton" class="send-button" type="submit" disabled>ارسال</button>
+                    </div>
+                </div>
+            </form>
+            <p class="footnote">نسخهٔ فعلی از پردازندهٔ CPU استفاده می‌کند. شتاب‌دهی GPU و API شبکه در مراحل بعدی اضافه می‌شوند.</p>
         </section>
 
         <section class="page" id="network">
