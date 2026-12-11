@@ -154,12 +154,12 @@ button:focus-visible,input:focus-visible{outline:2px solid #aaa;outline-offset:2
     .drawer-close{display:none}
     .drawer-backdrop{display:none!important}
     .workspace{width:calc(100% - 242px);margin-left:242px}
-    body.chat-mode .app-drawer:not(.is-open){transform:translateX(-102%)}
-    body.chat-mode .app-drawer.is-open{transform:translateX(0)}
-    body.chat-mode .drawer-close{display:grid}
-    body.chat-mode .drawer-backdrop:not([hidden]){display:block!important}
-    body.chat-mode .workspace{width:100%;margin-left:0}
-    body.chat-mode .menu-toggle{display:grid}
+    body.upstream-mode .app-drawer:not(.is-open){transform:translateX(-102%)}
+    body.upstream-mode .app-drawer.is-open{transform:translateX(0)}
+    body.upstream-mode .drawer-close{display:grid}
+    body.upstream-mode .drawer-backdrop:not([hidden]){display:block!important}
+    body.upstream-mode .workspace{width:100%;margin-left:0}
+    body.upstream-mode .menu-toggle{display:grid}
     body:not(.chat-mode) .menu-toggle{display:none}
 }
 @media(max-width:600px){
