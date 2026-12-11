@@ -563,20 +563,21 @@ class MainActivity : Activity() {
                 .put("top_p", settings.optDouble("topP", 0.9))
                 .put("repeat_penalty", settings.optDouble("repeatPenalty", 1.1))
                 .put("max_tokens", settings.optInt("predictTokens", 6000))
-            connection = URL("http://127.0.0.1:$SERVER_PORT/v1/chat/completions").openConnection() as HttpURLConnection
-            connection.requestMethod = "POST"
-            connection.connectTimeout = 10000
-            connection.readTimeout = 0
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.setRequestProperty("Accept", "text/event-stream")
-            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
-            val code = connection.responseCode
+            val conn = URL("http://127.0.0.1:$SERVER_PORT/v1/chat/completions").openConnection() as HttpURLConnection
+            connection = conn
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 10000
+            conn.readTimeout = 0
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Accept", "text/event-stream")
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+            val code = conn.responseCode
             if (code !in 200..299) {
-                val errorBody = (connection.errorStream ?: connection.inputStream).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val errorBody = (conn.errorStream ?: conn.inputStream).bufferedReader(Charsets.UTF_8).use { it.readText() }
                 throw IOException("llama.cpp returned HTTP $code: $errorBody")
             }
-            BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { reader ->
+            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
                 while (!activityDestroyed) {
                     val line = reader.readLine() ?: break
                     if (!line.startsWith("data:")) continue
