@@ -2,7 +2,7 @@ name: Build Hamrah AI APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, llama-server-native-ui]
   pull_request:
     branches: [main]
   workflow_dispatch:
