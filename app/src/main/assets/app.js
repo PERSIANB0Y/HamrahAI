@@ -372,6 +372,7 @@
             setBadge("Engine stopped", "idle");
         }
         updateDrawerModel();
+        $("#stopEngineButton").disabled = !engineReady;
 
         if (currentSection === "models") renderModels();
         if (currentSection === "chat" && engineReady) showChatFrame();
@@ -409,6 +410,8 @@
 
     function onServerStarting(modelName) {
         engineReady = false;
+        frameRoute = "";
+        $("#stopEngineButton").disabled = true;
         if (modelName) selectedModel = modelName;
         setBadge("Loading model", "loading");
         updateDrawerModel();
@@ -428,6 +431,7 @@
     function onServerReady(modelName) {
         engineReady = true;
         nativeReady = true;
+        $("#stopEngineButton").disabled = false;
         if (modelName) selectedModel = modelName;
         setBadge("Server ready", "ready");
         updateDrawerModel();
@@ -445,6 +449,7 @@
     function onServerStopped() {
         engineReady = false;
         frameRoute = "";
+        $("#stopEngineButton").disabled = true;
         ui.frame.hidden = true;
         ui.frame.removeAttribute("src");
         ui.frame.classList.remove("frame-settings-ui");
@@ -495,9 +500,15 @@
         toast(message || "An unexpected engine error occurred.");
         ui.modelsStatus.textContent = message || "An unexpected engine error occurred.";
         if (currentSection === "chat") {
-            ui.frame.hidden = true;
-            ui.chatWelcome.hidden = false;
-            ui.welcomeMessage.textContent = message || "The local server could not be started.";
+            if (engineReady) {
+                ui.chatWelcome.hidden = true;
+                ui.frame.hidden = false;
+                frameTarget("chat");
+            } else {
+                ui.frame.hidden = true;
+                ui.chatWelcome.hidden = false;
+                ui.welcomeMessage.textContent = message || "The local server could not be started.";
+            }
         }
         if (currentSection === "settings" && settingsTab === "ui") renderSettingsTab();
         renderModelsIfVisible();
