@@ -170,7 +170,7 @@
         onToken(token) {
             if (!currentAssistantNode) currentAssistantNode = addMessage("assistant", "");
             currentAssistantNode.textContent += token;
-            chatMessages.scrollTop = chatMessages.scrollHeight;
+            keepChatVisible();
         },
 
         onGenerationComplete() {
