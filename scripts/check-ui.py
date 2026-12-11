@@ -137,6 +137,12 @@ for flag in required_engine_flags:
 if "127.0.0.1" not in kotlin or "SERVER_PORT" not in kotlin:
     fail("The embedded server is not explicitly bound to loopback.")
 
+if '.putString("last_model_name", destination.name)' not in kotlin:
+    fail("The selected model identifier must match the private GGUF filename.")
+
+if "loadModel(selectedModel)" not in js:
+    fail("The Chat landing screen cannot start the previously selected model.")
+
 print(
     "HamrahAI UI smoke checks passed: "
     f"{len(parser.ids)} unique IDs, {len(parser.sections)} sections, "
