@@ -573,7 +573,7 @@ class MainActivity : Activity() {
             OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
             val code = connection.responseCode
             if (code !in 200..299) {
-                val errorBody = (connection.errorStream ?: connection.inputStream).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val errorBody = (conn.errorStream ?: conn.inputStream).bufferedReader(Charsets.UTF_8).use { it.readText() }
                 throw IOException("llama.cpp returned HTTP $code: $errorBody")
             }
             BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { reader ->
