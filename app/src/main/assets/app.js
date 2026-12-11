@@ -356,7 +356,7 @@
             if (model.active) {
                 const state = document.createElement("div");
                 state.className = "model-current";
-                state.textContent = engineReady ? "● Running" : "● Selected";
+                state.textContent = engineLoading ? "● Loading" : engineReady ? "● Running" : "● Selected";
                 main.appendChild(state);
             }
 
@@ -369,7 +369,8 @@
                 load.className = "model-action";
                 load.dataset.action = "load-model";
                 load.dataset.model = model.name;
-                load.textContent = "Load";
+                load.textContent = engineLoading && model.active ? "Loading…" : "Load";
+                load.disabled = engineLoading;
                 actions.appendChild(load);
             }
 
@@ -491,7 +492,7 @@
         if (currentSection === "chat") {
             ui.chatWelcome.hidden = false;
             ui.welcomeMessage.textContent = selectedModel
-                ? "The model is selected, but the server is stopped. Start it again from Model Manager."
+                ? "The model is selected, but the server is stopped. Start it here or from Model Manager."
                 : "Import a GGUF model to start the embedded llama-server. Chat will open in the original Llama Chat interface.";
         }
         if (currentSection === "settings" && settingsTab === "ui") renderSettingsTab();
