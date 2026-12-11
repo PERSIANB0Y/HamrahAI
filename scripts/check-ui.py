@@ -148,6 +148,9 @@ if "loadModel(selectedModel)" not in js:
 if "upstream-mode" not in js or "body.upstream-mode" not in css:
     fail("Upstream chat/settings pages must use the single-sidebar layout.")
 
+if "activityDestroyed = true" not in kotlin or "engineExecutor.execute { stopServerQuietly() }" not in kotlin:
+    fail("Activity shutdown must cancel pending work and stop the native server off the UI thread.")
+
 print(
     "HamrahAI UI smoke checks passed: "
     f"{len(parser.ids)} unique IDs, {len(parser.sections)} sections, "
