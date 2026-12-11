@@ -320,6 +320,8 @@ class MainActivity : Activity() {
         callShell("onModelLoading", "Importing GGUF into private app storage…")
         engineExecutor.execute {
             var partial: File? = null
+            var backup: File? = null
+            var destination: File? = null
             try {
                 val displayName = queryDisplayName(uri) ?: "model.gguf"
                 if (!displayName.lowercase().endsWith(".gguf")) {
@@ -327,7 +329,9 @@ class MainActivity : Activity() {
                 }
 
                 val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                val destination = File(modelDirectory, safeName)
+                val modelDestination = File(modelDirectory, safeName)
+                val backupFile = File(modelDirectory, "$safeName.backup")
+                destination = modelDestination
                 partial = File(modelDirectory, "$safeName.partial")
 
                 val expectedSize = querySize(uri)
@@ -369,21 +373,44 @@ class MainActivity : Activity() {
 
                 // Stop a model that may be memory-mapping this path before replacing it.
                 stopServerQuietly()
-                if (destination.exists() && !destination.delete()) {
-                    throw IOException("Could not replace the previous copy of " + destination.name)
+
+                // Preserve the previous model until the new copy has been renamed into place.
+                if (backupFile.exists() && !backupFile.delete()) {
+                    throw IOException("Could not clean up the previous model backup.")
                 }
-                if (!partial.renameTo(destination)) {
-                    throw IOException("Could not finish importing " + destination.name)
+                if (modelDestination.exists()) {
+                    if (!modelDestination.renameTo(backupFile)) {
+                        throw IOException("Could not preserve the previous model file.")
+                    }
+                    backup = backupFile
+                }
+                if (!partial.renameTo(modelDestination)) {
+                    throw IOException("Could not finish importing " + modelDestination.name)
                 }
 
                 getPreferences().edit()
-                    .putString("last_model_path", destination.absolutePath)
-                    .putString("last_model_name", destination.name)
+                    .putString("last_model_path", modelDestination.absolutePath)
+                    .putString("last_model_name", modelDestination.name)
                     .apply()
 
-                startServerForModel(destination, readEngineSettings())
+                backup?.let { previous ->
+                    if (previous.exists() && !previous.delete()) {
+                        Log.w(TAG, "Could not remove previous model backup: " + previous.name)
+                    }
+                }
+                backup = null
+
+                startServerForModel(modelDestination, readEngineSettings())
             } catch (error: Throwable) {
                 partial?.takeIf { it.exists() }?.delete()
+                val restoreTarget = destination
+                val previous = backup
+                if (restoreTarget != null && previous != null &&
+                    previous.exists() && !restoreTarget.exists()) {
+                    if (!previous.renameTo(restoreTarget)) {
+                        Log.e(TAG, "Could not restore previous model file: " + previous.name)
+                    }
+                }
                 Log.e(TAG, "Model import failed", error)
                 callShell("onModelError", error.message ?: "Model import failed.")
             }
