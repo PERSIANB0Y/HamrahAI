@@ -378,7 +378,7 @@ class MainActivity : Activity() {
 
                 getPreferences().edit()
                     .putString("last_model_path", destination.absolutePath)
-                    .putString("last_model_name", displayName)
+                    .putString("last_model_name", destination.name)
                     .apply()
 
                 startServerForModel(destination, readEngineSettings())
