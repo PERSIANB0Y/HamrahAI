@@ -122,6 +122,8 @@ if "HamrahBoot" in js or "HamrahBoot" in kotlin:
     fail("Legacy single-page boot controller is still referenced.")
 
 required_engine_flags = (
+    '"--host"',
+    '"--port"',
     '"--ctx-size"',
     '"--n-predict"',
     '"--temp"',
@@ -142,6 +144,9 @@ if '.putString("last_model_name", destination.name)' not in kotlin:
 
 if "loadModel(selectedModel)" not in js:
     fail("The Chat landing screen cannot start the previously selected model.")
+
+if "upstream-mode" not in js or "body.upstream-mode" not in css:
+    fail("Upstream chat/settings pages must use the single-sidebar layout.")
 
 print(
     "HamrahAI UI smoke checks passed: "
