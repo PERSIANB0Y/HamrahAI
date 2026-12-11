@@ -84,13 +84,15 @@
     }
 
     function setMenu(open) {
-        menuOpen = Boolean(open);
+        const desktop = window.matchMedia("(min-width: 769px)").matches;
+        menuOpen = desktop || Boolean(open);
         ui.drawer.classList.toggle("is-open", menuOpen);
         ui.drawer.setAttribute("aria-hidden", String(!menuOpen));
         ui.drawer.inert = !menuOpen;
+        ui.menu.hidden = desktop;
         ui.menu.setAttribute("aria-expanded", String(menuOpen));
         ui.menu.setAttribute("aria-label", menuOpen ? "Close Hamrah menu" : "Open Hamrah menu");
-        ui.backdrop.hidden = !menuOpen;
+        ui.backdrop.hidden = desktop || !menuOpen;
     }
 
     function toast(message) {
@@ -585,8 +587,10 @@
         });
 
         document.addEventListener("keydown", (event) => {
-            if (event.key === "Escape" && menuOpen) setMenu(false);
+            if (event.key === "Escape" && menuOpen && !window.matchMedia("(min-width: 769px)").matches) setMenu(false);
         });
+        window.addEventListener("resize", () => setMenu(false), { passive: true });
+        setMenu(false);
     }
 
     window.HamrahApp = Object.freeze({
