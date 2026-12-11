@@ -402,6 +402,7 @@
         nativeReady = Boolean(status.nativeReady);
         engineReady = Boolean(status.serverActive);
         engineLoading = false;
+        modelImporting = false;
         selectedModel = status.model || "";
 
         if (engineReady) {
