@@ -1,123 +1,219 @@
-(function () {
+/**
+ * HamrahAI Web UI
+ * Small, dependency-free controller for navigation, model state and chat.
+ * Token updates are coalesced to animation frames to avoid per-token layout work.
+ */
+(() => {
     "use strict";
 
-    const pages = document.querySelectorAll(".page");
-    const navigationButtons = document.querySelectorAll("[data-page]");
-    const chooseModelButton = document.getElementById("chooseModelButton");
-    const chatForm = document.getElementById("chatForm");
-    const chatInput = document.getElementById("chatInput");
-    const chatMessages = document.getElementById("chatMessages");
-    const sendButton = document.getElementById("sendButton");
-    const stopButton = document.getElementById("stopButton");
-    const chatEmpty = document.getElementById("chatEmpty");
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
-    let modelReady = false;
-    let generating = false;
-    let currentAssistantNode = null;
+    const ui = {
+        pages: $$(".page"),
+        navItems: $$(".nav-item"),
+        navigation: $$("[data-page]"),
+        content: $("#app-content"),
+        chooseModel: $("#chooseModelButton"),
+        chatForm: $("#chatForm"),
+        chatInput: $("#chatInput"),
+        chatMessages: $("#chatMessages"),
+        send: $("#sendButton"),
+        stop: $("#stopButton"),
+        chatEmpty: $("#chatEmpty"),
+        modelTitle: $("#modelTitle"),
+        modelDetails: $("#modelDetails"),
+        engineState: $("#engineState"),
+        progressWrap: $("#modelProgressWrap"),
+        progressBar: $("#modelProgressBar"),
+        progressText: $("#modelProgressText"),
+        homeModel: $("#homeModelStatus"),
+        homeEngine: $("#homeEngineStatus")
+    };
+
+    const state = {
+        modelReady: false,
+        generating: false,
+        assistantContent: null,
+        pendingTokens: "",
+        tokenFrame: 0,
+        followOutput: true,
+        maxVisibleMessages: 52
+    };
 
     function showPage(pageName) {
         const target = document.getElementById(pageName);
         if (!target) return;
 
-        pages.forEach(page => page.classList.toggle("active", page.id === pageName));
-        document.querySelectorAll(".nav-item").forEach(button => {
-            button.classList.toggle("active", button.dataset.page === pageName);
+        ui.pages.forEach(page => page.classList.toggle("active", page === target));
+        ui.navItems.forEach(item => {
+            const active = item.dataset.page === pageName;
+            item.classList.toggle("active", active);
+            if (active) item.setAttribute("aria-current", "page");
+            else item.removeAttribute("aria-current");
         });
 
-        const scroller = document.getElementById("app-content");
-        if (scroller) scroller.scrollTo({ top: 0, behavior: "auto" });
-        window.setTimeout(() => { if (pageName === "local") keepChatVisible(); }, 80);
+        if (ui.content) ui.content.scrollTo({ top: 0, behavior: "auto" });
+        if (pageName === "local") requestAnimationFrame(scrollChatToBottom);
     }
 
-    navigationButtons.forEach(button => {
-        button.addEventListener("click", () => showPage(button.dataset.page));
-    });
-
-    function keepChatVisible() {
-        if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
+    function setModelState(title, details, status) {
+        ui.modelTitle.textContent = title;
+        ui.modelDetails.textContent = details;
+        ui.engineState.textContent = status;
     }
 
-    function scrollFocusedInputIntoView() {
-        window.setTimeout(() => {
-            const scroller = document.getElementById("app-content");
-            if (!scroller || !chatInput) return;
-            const rect = chatInput.getBoundingClientRect();
-            const viewportBottom = window.visualViewport ? window.visualViewport.offsetTop + window.visualViewport.height : window.innerHeight;
-            if (rect.bottom > viewportBottom - 16) scroller.scrollTop += rect.bottom - viewportBottom + 24;
-        }, 180);
+    function setGenerating(active) {
+        state.generating = active;
+        ui.send.disabled = !state.modelReady || active;
+        ui.stop.hidden = !active;
+        ui.stop.disabled = false;
+        ui.stop.textContent = "توقف";
+        ui.chatInput.setAttribute("aria-busy", String(active));
+        // Keep the composer editable while inference runs, so the next prompt can be prepared.
+        ui.chatInput.disabled = false;
     }
 
-    chatInput.addEventListener("focus", scrollFocusedInputIntoView);
-    window.addEventListener("resize", scrollFocusedInputIntoView);
-    if (window.visualViewport) {
-        window.visualViewport.addEventListener("resize", scrollFocusedInputIntoView);
-        window.visualViewport.addEventListener("scroll", scrollFocusedInputIntoView);
+    function isNearBottom(element, threshold = 88) {
+        return element.scrollHeight - element.scrollTop - element.clientHeight < threshold;
     }
 
-    function setModelState(title, details, state) {
-        document.getElementById("modelTitle").textContent = title;
-        document.getElementById("modelDetails").textContent = details;
-        document.getElementById("engineState").textContent = state;
-    }
-
-    function setGenerating(value) {
-        generating = value;
-        sendButton.disabled = !modelReady || generating;
-        stopButton.hidden = !generating;
-        chatInput.disabled = generating;
+    function scrollChatToBottom() {
+        if (state.followOutput) ui.chatMessages.scrollTop = ui.chatMessages.scrollHeight;
     }
 
     function addMessage(role, text) {
-        if (chatEmpty) chatEmpty.remove();
-        const message = document.createElement("div");
+        if (ui.chatEmpty && ui.chatEmpty.isConnected) ui.chatEmpty.remove();
+
+        const message = document.createElement("article");
         message.className = "chat-message " + role;
+
         const label = document.createElement("small");
         label.className = "message-label";
-        label.textContent = role === "user" ? "شما" : (role === "error" ? "خطا" : "همراه AI");
+        label.textContent = role === "user" ? "شما" : role === "error" ? "خطا" : "همراه AI";
+
         const content = document.createElement("div");
         content.className = "message-content";
         content.textContent = text || "";
         message.append(label, content);
-        chatMessages.appendChild(message);
-        chatMessages.scrollTop = chatMessages.scrollHeight;
+        ui.chatMessages.appendChild(message);
+
+        while (ui.chatMessages.querySelectorAll(".chat-message").length > state.maxVisibleMessages) {
+            const oldest = ui.chatMessages.querySelector(".chat-message");
+            if (!oldest || oldest === message) break;
+            oldest.remove();
+        }
+
+        state.followOutput = true;
+        scrollChatToBottom();
         return content;
+    }
+
+    function flushTokens() {
+        state.tokenFrame = 0;
+        if (!state.pendingTokens) return;
+        const chunk = state.pendingTokens;
+        state.pendingTokens = "";
+        if (!state.assistantContent || !state.assistantContent.isConnected) {
+            state.assistantContent = addMessage("assistant", "");
+        }
+        state.assistantContent.append(document.createTextNode(chunk));
+        scrollChatToBottom();
+    }
+
+    function receiveToken(token) {
+        if (!token) return;
+        state.pendingTokens += token;
+        if (!state.tokenFrame) state.tokenFrame = requestAnimationFrame(flushTokens);
+    }
+
+    function finishGeneration() {
+        if (state.tokenFrame) cancelAnimationFrame(state.tokenFrame);
+        state.tokenFrame = 0;
+        flushTokens();
+        state.assistantContent = null;
+        setGenerating(false);
     }
 
     function onSend(event) {
         event.preventDefault();
-        if (!modelReady || generating) return;
-        const prompt = chatInput.value.trim();
+        if (!state.modelReady || state.generating) return;
+
+        const prompt = ui.chatInput.value.trim();
         if (!prompt) return;
 
+        state.followOutput = true;
         addMessage("user", prompt);
-        currentAssistantNode = addMessage("assistant", "");
-        chatInput.value = "";
+        state.assistantContent = addMessage("assistant", "");
+        ui.chatInput.value = "";
+        resizeComposer();
         setGenerating(true);
 
-        if (!window.HamrahAndroid || typeof window.HamrahAndroid.generate !== "function") {
+        const bridge = window.HamrahAndroid;
+        if (!bridge || typeof bridge.generate !== "function") {
             setGenerating(false);
+            state.assistantContent = null;
             addMessage("error", "ارتباط با بخش Android برقرار نیست.");
             return;
         }
-        window.HamrahAndroid.generate(prompt);
+
+        try {
+            bridge.generate(prompt);
+        } catch (_) {
+            setGenerating(false);
+            state.assistantContent = null;
+            addMessage("error", "ارسال پیام به موتور محلی ناموفق بود. دوباره تلاش کن.");
+        }
     }
 
-    chatForm.addEventListener("submit", onSend);
-    chooseModelButton.addEventListener("click", () => {
-        if (window.HamrahAndroid && typeof window.HamrahAndroid.pickModel === "function") {
-            window.HamrahAndroid.pickModel();
-        } else {
-            setModelState("پل Android در دسترس نیست", "برنامه را دوباره اجرا کن.", "خطا");
-        }
+    function resizeComposer() {
+        ui.chatInput.style.height = "auto";
+        ui.chatInput.style.height = Math.min(ui.chatInput.scrollHeight, 180) + "px";
+    }
+
+    function onComposerFocus() {
+        window.setTimeout(() => {
+            const viewportBottom = window.visualViewport
+                ? window.visualViewport.offsetTop + window.visualViewport.height
+                : window.innerHeight;
+            const rect = ui.chatInput.getBoundingClientRect();
+            if (rect.bottom > viewportBottom - 14 && ui.content) {
+                ui.content.scrollTop += rect.bottom - viewportBottom + 24;
+            }
+        }, 140);
+    }
+
+    ui.navigation.forEach(button => {
+        button.addEventListener("click", () => showPage(button.dataset.page));
     });
 
-    stopButton.addEventListener("click", () => {
-        if (window.HamrahAndroid) window.HamrahAndroid.stopGeneration();
-        stopButton.disabled = true;
-        stopButton.textContent = "در حال توقف…";
+    ui.chatForm.addEventListener("submit", onSend);
+    ui.chatInput.addEventListener("input", resizeComposer);
+    ui.chatInput.addEventListener("focus", onComposerFocus);
+    ui.chatMessages.addEventListener("scroll", () => {
+        state.followOutput = isNearBottom(ui.chatMessages);
+    }, { passive: true });
+
+    ui.chooseModel.addEventListener("click", () => {
+        const bridge = window.HamrahAndroid;
+        if (bridge && typeof bridge.pickModel === "function") bridge.pickModel();
+        else setModelState("پل Android در دسترس نیست", "برنامه را دوباره اجرا کن.", "خطا");
     });
 
-    window.HamrahUI = {
+    ui.stop.addEventListener("click", () => {
+        const bridge = window.HamrahAndroid;
+        if (bridge && typeof bridge.stopGeneration === "function") bridge.stopGeneration();
+        ui.stop.disabled = true;
+        ui.stop.textContent = "در حال توقف…";
+    });
+
+    window.addEventListener("resize", onComposerFocus, { passive: true });
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", onComposerFocus, { passive: true });
+    }
+
+    // Narrow, explicit bridge surface called by MainActivity.
+    window.HamrahUI = Object.freeze({
         showPage,
 
         onNativeReady(info) {
@@ -126,72 +222,59 @@
 
         onNativeError(message) {
             setModelState("موتور native در دسترس نیست", message, "خطا");
-            document.getElementById("homeEngineStatus").textContent = "خطا";
+            ui.homeEngine.textContent = "خطا";
         },
 
         onModelLoading(message) {
-            modelReady = false;
+            state.modelReady = false;
             setGenerating(false);
             setModelState("در حال بارگذاری مدل", message, "در حال کار");
-            document.getElementById("homeModelStatus").textContent = "در حال بارگذاری مدل…";
-            document.getElementById("homeEngineStatus").textContent = "در حال بارگذاری";
-            document.getElementById("modelProgressWrap").hidden = false;
-            document.getElementById("modelProgressText").textContent = message;
-            document.getElementById("modelProgressBar").style.width = "8%";
+            ui.homeModel.textContent = "در حال بارگذاری مدل…";
+            ui.homeEngine.textContent = "در حال بارگذاری";
+            ui.progressWrap.hidden = false;
+            ui.progressText.textContent = message;
+            ui.progressBar.style.width = "8%";
         },
 
         onModelCopyProgress(percentText) {
             const percent = Math.max(0, Math.min(100, Number(percentText) || 0));
-            document.getElementById("modelProgressWrap").hidden = false;
-            document.getElementById("modelProgressBar").style.width = percent + "%";
-            document.getElementById("modelProgressText").textContent = "کپی مدل: " + percent + "%";
+            ui.progressWrap.hidden = false;
+            ui.progressBar.style.width = percent + "%";
+            ui.progressText.textContent = "کپی مدل: " + percent + "%";
         },
 
         onModelLoaded(name, details) {
-            modelReady = true;
+            state.modelReady = true;
             setGenerating(false);
             setModelState(name, details, "مدل آماده است");
-            document.getElementById("homeModelStatus").textContent = "مدل آمادهٔ اجرا: " + name;
-            document.getElementById("homeEngineStatus").textContent = "آماده";
-            document.getElementById("modelProgressWrap").hidden = true;
-            sendButton.disabled = false;
+            ui.homeModel.textContent = "مدل آمادهٔ اجرا: " + name;
+            ui.homeEngine.textContent = "آماده";
+            ui.progressWrap.hidden = true;
         },
 
         onModelError(message) {
-            modelReady = false;
+            state.modelReady = false;
             setGenerating(false);
             setModelState("بارگذاری مدل ناموفق بود", message, "خطا");
-            document.getElementById("homeModelStatus").textContent = "خطا در بارگذاری مدل";
-            document.getElementById("homeEngineStatus").textContent = "خطا";
-            document.getElementById("modelProgressWrap").hidden = true;
+            ui.homeModel.textContent = "خطا در بارگذاری مدل";
+            ui.homeEngine.textContent = "خطا";
+            ui.progressWrap.hidden = true;
             addMessage("error", message);
         },
 
-        onToken(token) {
-            if (!currentAssistantNode) currentAssistantNode = addMessage("assistant", "");
-            currentAssistantNode.textContent += token;
-            keepChatVisible();
-        },
+        onToken: receiveToken,
 
         onGenerationComplete() {
-            setGenerating(false);
-            stopButton.disabled = false;
-            stopButton.textContent = "توقف";
-            currentAssistantNode = null;
-            chatInput.disabled = false;
-            chatInput.focus();
+            finishGeneration();
         },
 
         onGenerationError(message) {
-            setGenerating(false);
-            stopButton.disabled = false;
-            stopButton.textContent = "توقف";
-            if (currentAssistantNode && !currentAssistantNode.textContent) {
-                currentAssistantNode.parentElement.remove();
+            finishGeneration();
+            if (state.assistantContent && !state.assistantContent.textContent) {
+                state.assistantContent.closest(".chat-message")?.remove();
             }
-            currentAssistantNode = null;
+            state.assistantContent = null;
             addMessage("error", message);
-            chatInput.disabled = false;
         }
-    };
+    });
 })();
