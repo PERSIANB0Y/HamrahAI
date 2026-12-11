@@ -9,71 +9,69 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Log
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.view.WindowManager
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.Executors
-
-interface NativeGenerationCallback {
-    fun onToken(token: String)
-    fun onComplete()
-    fun onError(message: String)
-}
 
 class MainActivity : Activity() {
     companion object {
         private const val REQUEST_PICK_MODEL = 4107
         private const val TAG = "HamrahAI"
-        private const val DEFAULT_CONTEXT = 2048
-        private const val DEFAULT_MAX_TOKENS = 256
+        private const val PREFS_NAME = "hamrahai"
+        private const val SERVER_URL = "http://127.0.0.1:8080/"
+        private const val SERVER_HEALTH_URL = "http://127.0.0.1:8080/health"
+        private const val SERVER_PORT = 8080
         private const val MIN_FREE_SPACE_BYTES = 64L * 1024L * 1024L
+        private const val SERVER_START_TIMEOUT_MS = 120_000L
     }
 
     private lateinit var webView: WebView
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val inferenceExecutor = Executors.newSingleThreadExecutor()
+    private val engineExecutor = Executors.newSingleThreadExecutor()
 
     @Volatile private var nativeReady = false
-    @Volatile private var modelReady = false
-    @Volatile private var pageReady = false
+    @Volatile private var bootPageReady = false
 
     private val modelDirectory: File by lazy {
         File(filesDir, "models").apply { mkdirs() }
     }
 
-    private external fun nativeLlamaInfo(): String
-    private external fun nativeLoadModel(path: String, contextSize: Int, threads: Int): String
-    private external fun nativeGenerate(prompt: String, maxTokens: Int, callback: NativeGenerationCallback)
-    private external fun nativeStopGeneration()
-    private external fun nativeUnloadModel()
+    private external fun nativeStartServer(args: Array<String>): Boolean
+    private external fun nativeServerActive(): Boolean
+    private external fun nativeStopServer()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = Color.rgb(8, 13, 25)
-        window.navigationBarColor = Color.rgb(8, 13, 25)
+        window.statusBarColor = Color.rgb(13, 15, 18)
+        window.navigationBarColor = Color.rgb(13, 15, 18)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         try {
             System.loadLibrary("hamrahai-native")
             nativeReady = true
-            Log.i(TAG, "llama.cpp native library loaded")
-            Log.i(TAG, nativeLlamaInfo())
+            Log.i(TAG, "Embedded llama-server library loaded")
         } catch (error: Throwable) {
             nativeReady = false
-            Log.e(TAG, "Could not initialize llama.cpp", error)
+            Log.e(TAG, "Could not load llama-server native library", error)
         }
 
         webView = WebView(this).apply {
-            setBackgroundColor(Color.rgb(11, 13, 16))
+            setBackgroundColor(Color.rgb(13, 15, 18))
             overScrollMode = WebView.OVER_SCROLL_NEVER
             settings.apply {
                 javaScriptEnabled = true
@@ -86,20 +84,43 @@ class MainActivity : Activity() {
                 setSupportMultipleWindows(false)
             }
             addJavascriptInterface(AndroidBridge(), "HamrahAndroid")
+            webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    pageReady = true
-                    if (nativeReady) {
-                        val info = try { nativeLlamaInfo() } catch (_: Throwable) { "llama.cpp ready" }
-                        callUi("onNativeReady", info)
-                        loadLastModelIfAvailable()
-                    } else {
-                        callUi("onNativeError", "کتابخانهٔ native در این نسخه بارگذاری نشد.")
+                    if (url == null) return
+
+                    if (url.startsWith(SERVER_URL)) {
+                        injectLlamaNavigation(view ?: return)
+                    } else if (url.startsWith("file:///android_asset/")) {
+                        bootPageReady = true
+                        if (!nativeReady) {
+                            callBoot("onServerError", "The embedded llama.cpp server could not be loaded.")
+                        } else {
+                            loadLastModelIfAvailable()
+                        }
                     }
                 }
+
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest
+                ): Boolean {
+                    val uri = request.url
+                    if (uri.scheme == "file" && uri.host.isNullOrEmpty()) return false
+                    if (uri.host == "127.0.0.1" && uri.port == SERVER_PORT) return false
+
+                    if (uri.scheme == "https" || uri.scheme == "http") {
+                        return try {
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            true
+                        } catch (_: Throwable) {
+                            true
+                        }
+                    }
+                    return true
+                }
             }
-            webChromeClient = WebChromeClient()
             loadUrl("file:///android_asset/index.html")
         }
 
@@ -113,49 +134,157 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun generate(prompt: String) {
-            val cleaned = prompt.trim()
-            if (cleaned.isEmpty()) {
-                callUi("onGenerationError", "پیام خالی است.")
-                return
-            }
-            if (!nativeReady) {
-                callUi("onGenerationError", "کتابخانهٔ llama.cpp آماده نیست.")
-                return
-            }
+        fun getModelCatalog(): String = modelCatalogJson().toString()
 
-            inferenceExecutor.execute {
-                if (!modelReady) {
-                    callUi("onGenerationError", "ابتدا یک مدل GGUF بارگذاری کن.")
-                    return@execute
-                }
+        @JavascriptInterface
+        fun getEngineSettings(): String = readEngineSettings().toString()
 
-                val callback = object : NativeGenerationCallback {
-                    override fun onToken(token: String) {
-                        callUi("onToken", token)
-                    }
-
-                    override fun onComplete() {
-                        callUi("onGenerationComplete")
-                    }
-
-                    override fun onError(message: String) {
-                        callUi("onGenerationError", message)
-                    }
-                }
-
-                try {
-                    nativeGenerate(cleaned, DEFAULT_MAX_TOKENS, callback)
-                } catch (error: Throwable) {
-                    Log.e(TAG, "Native generation failed", error)
-                    callUi("onGenerationError", error.message ?: "خطای ناشناخته در تولید متن")
-                }
-            }
+        @JavascriptInterface
+        fun getEngineStatus(): String {
+            val active = try { nativeReady && nativeServerActive() } catch (_: Throwable) { false }
+            val selected = getPreferences().getString("last_model_name", "") ?: ""
+            return JSONObject()
+                .put("nativeReady", nativeReady)
+                .put("serverActive", active)
+                .put("model", selected)
+                .put("host", "127.0.0.1")
+                .put("port", SERVER_PORT)
+                .toString()
         }
 
         @JavascriptInterface
-        fun stopGeneration() {
-            if (nativeReady) nativeStopGeneration()
+        fun loadModel(fileName: String): String {
+            val model = resolveModelFile(fileName) ?: return "Invalid model file."
+            engineExecutor.execute { startServerForModel(model, readEngineSettings()) }
+            return "Model load queued."
+        }
+
+        @JavascriptInterface
+        fun deleteModel(fileName: String): String {
+            val model = resolveModelFile(fileName) ?: return "Invalid model file."
+            engineExecutor.execute {
+                try {
+                    val activePath = getPreferences().getString("last_model_path", null)
+                    if (activePath != null && File(activePath).canonicalFile == model.canonicalFile) {
+                        stopServerQuietly()
+                        getPreferences().edit()
+                            .remove("last_model_path")
+                            .remove("last_model_name")
+                            .apply()
+                        runOnUiThread { webView.loadUrl("file:///android_asset/index.html") }
+                    }
+
+                    if (!model.delete()) throw IOException("Could not remove " + model.name)
+                    runOnUiThread { refreshInjectedUi() }
+                } catch (error: Throwable) {
+                    Log.e(TAG, "Model removal failed", error)
+                    showInjectedError(error.message ?: "Model removal failed.")
+                }
+            }
+            return "Model removal queued."
+        }
+
+        @JavascriptInterface
+        fun restartEngine(settingsJson: String): String {
+            val settings = normalizeEngineSettings(settingsJson)
+            getPreferences().edit().putString("engine_settings", settings.toString()).apply()
+
+            val modelPath = getPreferences().getString("last_model_path", null)
+            val model = modelPath?.let { File(it) }
+            if (model != null && model.isFile) {
+                engineExecutor.execute { startServerForModel(model, settings) }
+                return "Saved. Restarting llama-server with the new settings."
+            }
+            return "Engine settings saved. Select a GGUF model to start llama-server."
+        }
+
+        @JavascriptInterface
+        fun stopServer(): String {
+            engineExecutor.execute {
+                stopServerQuietly()
+                runOnUiThread { webView.loadUrl("file:///android_asset/index.html") }
+            }
+            return "Server shutdown queued."
+        }
+    }
+
+    private fun getPreferences() = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+
+    private fun defaultEngineSettings(): JSONObject {
+        val cpuCount = Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
+        return JSONObject()
+            .put("contextSize", 8192)
+            .put("predictTokens", 6000)
+            .put("threads", minOf(4, cpuCount))
+            .put("threadsBatch", minOf(4, cpuCount))
+            .put("temperature", 0.75)
+            .put("topP", 0.90)
+            .put("repeatPenalty", 1.10)
+    }
+
+    private fun readEngineSettings(): JSONObject {
+        val raw = getPreferences().getString("engine_settings", null)
+        return normalizeEngineSettings(raw)
+    }
+
+    private fun normalizeEngineSettings(raw: String?): JSONObject {
+        val defaults = defaultEngineSettings()
+        val source = try {
+            if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw)
+        } catch (_: Throwable) {
+            JSONObject()
+        }
+
+        val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
+        val contextSize = source.optInt("contextSize", defaults.optInt("contextSize"))
+            .coerceIn(512, 32768)
+        val predictTokens = source.optInt("predictTokens", defaults.optInt("predictTokens"))
+            .coerceIn(1, 8192)
+        val threads = source.optInt("threads", defaults.optInt("threads")).coerceIn(1, maxThreads)
+        val threadsBatch = source.optInt("threadsBatch", threads).coerceIn(1, maxThreads)
+        val temperature = source.optDouble("temperature", defaults.optDouble("temperature"))
+            .coerceIn(0.0, 2.0)
+        val topP = source.optDouble("topP", defaults.optDouble("topP")).coerceIn(0.01, 1.0)
+        val repeatPenalty = source.optDouble("repeatPenalty", defaults.optDouble("repeatPenalty"))
+            .coerceIn(1.0, 2.0)
+
+        return JSONObject()
+            .put("contextSize", contextSize)
+            .put("predictTokens", predictTokens)
+            .put("threads", threads)
+            .put("threadsBatch", threadsBatch)
+            .put("temperature", temperature)
+            .put("topP", topP)
+            .put("repeatPenalty", repeatPenalty)
+    }
+
+    private fun modelCatalogJson(): JSONArray {
+        val selected = getPreferences().getString("last_model_name", null)
+        val result = JSONArray()
+        modelDirectory.listFiles()
+            ?.filter { it.isFile && it.extension.equals("gguf", ignoreCase = true) }
+            ?.sortedBy { it.name.lowercase() }
+            ?.forEach { file ->
+                result.put(
+                    JSONObject()
+                        .put("name", file.name)
+                        .put("sizeBytes", file.length())
+                        .put("active", file.name == selected)
+                )
+            }
+        return result
+    }
+
+    private fun resolveModelFile(fileName: String): File? {
+        if (fileName.isBlank() || fileName.contains('/') || fileName.contains('\\')) return null
+        if (!fileName.lowercase().endsWith(".gguf")) return null
+
+        return try {
+            val root = modelDirectory.canonicalFile
+            val file = File(root, fileName).canonicalFile
+            if (file.parentFile == root && file.isFile) file else null
+        } catch (_: Throwable) {
+            null
         }
     }
 
@@ -168,11 +297,11 @@ class MainActivity : Activity() {
         try {
             startActivityForResult(intent, REQUEST_PICK_MODEL)
         } catch (error: Throwable) {
-            callUi("onModelError", error.message ?: "انتخاب‌گر فایل در دسترس نیست.")
+            callBoot("onModelError", error.message ?: "The file picker is unavailable.")
         }
     }
 
-    @Deprecated("Deprecated by Android, retained for compatibility with the current Activity scaffold")
+    @Deprecated("Retained for compatibility with the current Activity scaffold")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_PICK_MODEL || resultCode != RESULT_OK) return
@@ -182,97 +311,179 @@ class MainActivity : Activity() {
 
     private fun importAndLoadModel(uri: Uri) {
         if (!nativeReady) {
-            callUi("onModelError", "کتابخانهٔ native آماده نیست.")
+            callBoot("onServerError", "The embedded llama.cpp server is not available.")
             return
         }
 
-        callUi("onModelLoading", "در حال آماده‌سازی فایل مدل…")
-        inferenceExecutor.execute {
-            var destination: File? = null
+        callBoot("onModelLoading", "Importing GGUF into private app storage…")
+        engineExecutor.execute {
+            var partial: File? = null
             try {
                 val displayName = queryDisplayName(uri) ?: "model.gguf"
                 if (!displayName.lowercase().endsWith(".gguf")) {
-                    throw IOException("فایل انتخاب‌شده پسوند .gguf ندارد.")
+                    throw IOException("Choose a single-file .gguf model.")
                 }
 
                 val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                val targetFile = File(modelDirectory, safeName)
-                destination = targetFile
+                val destination = File(modelDirectory, safeName)
+                partial = File(modelDirectory, "$safeName.partial")
 
                 val expectedSize = querySize(uri)
                 val available = StatFs(filesDir.absolutePath).availableBytes
                 if (expectedSize > 0 && expectedSize + MIN_FREE_SPACE_BYTES > available) {
-                    throw IOException("فضای خالی کافی برای کپی مدل وجود ندارد. به فضای آزاد بیشتری نیاز است.")
+                    throw IOException("Not enough free storage to import this model.")
                 }
 
                 val input = contentResolver.openInputStream(uri)
-                    ?: throw IOException("امکان خواندن فایل انتخاب‌شده وجود ندارد.")
+                    ?: throw IOException("Could not read the selected model file.")
+
                 var copied = 0L
+                var lastPercent = -1
                 input.use { source ->
-                    FileOutputStream(targetFile).use { output ->
+                    FileOutputStream(partial).use { output ->
                         val buffer = ByteArray(1024 * 1024)
                         while (true) {
                             val count = source.read(buffer)
                             if (count < 0) break
                             output.write(buffer, 0, count)
                             copied += count
+
                             if (expectedSize > 0) {
                                 val percent = ((copied * 100L) / expectedSize).coerceIn(0L, 100L).toInt()
-                                callUi("onModelCopyProgress", percent.toString())
+                                if (percent != lastPercent) {
+                                    lastPercent = percent
+                                    callBoot("onModelCopyProgress", percent.toString())
+                                }
                             }
                         }
                         output.fd.sync()
                     }
                 }
 
-                if (copied == 0L) throw IOException("فایل مدل خالی است.")
+                if (copied == 0L) throw IOException("The selected model file is empty.")
                 if (expectedSize > 0 && copied != expectedSize) {
-                    throw IOException("کپی فایل کامل نشد. دوباره فایل را انتخاب کن.")
+                    throw IOException("Model import was incomplete. Please select the file again.")
                 }
 
-                loadModelFile(targetFile, displayName)
+                // Stop a model that may be memory-mapping this path before replacing it.
+                stopServerQuietly()
+                if (destination.exists() && !destination.delete()) {
+                    throw IOException("Could not replace the previous copy of " + destination.name)
+                }
+                if (!partial.renameTo(destination)) {
+                    throw IOException("Could not finish importing " + destination.name)
+                }
+
+                getPreferences().edit()
+                    .putString("last_model_path", destination.absolutePath)
+                    .putString("last_model_name", displayName)
+                    .apply()
+
+                startServerForModel(destination, readEngineSettings())
             } catch (error: Throwable) {
-                destination?.takeIf { it.exists() }?.delete()
+                partial?.takeIf { it.exists() }?.delete()
                 Log.e(TAG, "Model import failed", error)
-                callUi("onModelError", error.message ?: "خطا هنگام وارد کردن مدل")
+                callBoot("onModelError", error.message ?: "Model import failed.")
             }
         }
     }
 
     private fun loadLastModelIfAvailable() {
-        if (!nativeReady || modelReady) return
-        val preferences = getSharedPreferences("hamrahai", MODE_PRIVATE)
-        val savedPath = preferences.getString("last_model_path", null) ?: return
-        val savedName = preferences.getString("last_model_name", File(savedPath).name) ?: File(savedPath).name
+        if (!nativeReady || nativeServerActive()) return
+        val savedPath = getPreferences().getString("last_model_path", null) ?: return
+        val savedName = getPreferences().getString("last_model_name", File(savedPath).name) ?: File(savedPath).name
         val file = File(savedPath)
         if (file.isFile && file.length() > 0L) {
-            loadModelFile(file, savedName)
+            callBoot("onModelLoading", "Starting " + savedName + "…")
+            engineExecutor.execute { startServerForModel(file, readEngineSettings()) }
         }
     }
 
-    private fun loadModelFile(file: File, displayName: String) {
-        callUi("onModelLoading", "در حال بارگذاری $displayName …")
-        inferenceExecutor.execute {
-            try {
-                val threadCount = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
-                val result = nativeLoadModel(file.absolutePath, DEFAULT_CONTEXT, threadCount)
-                if (result.startsWith("ERROR:")) {
-                    modelReady = false
-                    throw IOException(result.removePrefix("ERROR:").trim())
-                }
+    private fun buildServerArgs(model: File, settings: JSONObject): Array<String> {
+        // Android equivalent of:
+        // llama-server --model <file> --host 127.0.0.1 --port 8080
+        //   --ctx-size 8192 --n-predict 6000 --temp 0.75
+        //   --top-p 0.9 --repeat-penalty 1.1
+        return arrayOf(
+            "llama-server",
+            "--model", model.absolutePath,
+            "--host", "127.0.0.1",
+            "--port", SERVER_PORT.toString(),
+            "--ctx-size", settings.optInt("contextSize", 8192).toString(),
+            "--n-predict", settings.optInt("predictTokens", 6000).toString(),
+            "--temp", settings.optDouble("temperature", 0.75).toString(),
+            "--top-p", settings.optDouble("topP", 0.90).toString(),
+            "--repeat-penalty", settings.optDouble("repeatPenalty", 1.10).toString(),
+            "--threads", settings.optInt("threads", 4).toString(),
+            "--threads-batch", settings.optInt("threadsBatch", 4).toString()
+        )
+    }
 
-                modelReady = true
-                getSharedPreferences("hamrahai", MODE_PRIVATE).edit()
-                    .putString("last_model_path", file.absolutePath)
-                    .putString("last_model_name", displayName)
-                    .apply()
-                Log.i(TAG, result)
-                callUi("onModelLoaded", displayName, result)
-            } catch (error: Throwable) {
-                modelReady = false
-                Log.e(TAG, "Model loading failed", error)
-                callUi("onModelError", error.message ?: "مدل بارگذاری نشد.")
+    private fun startServerForModel(model: File, settings: JSONObject) {
+        if (!nativeReady) {
+            callBoot("onServerError", "The embedded llama.cpp server is not available.")
+            return
+        }
+        if (!model.isFile || model.extension.lowercase() != "gguf") {
+            callBoot("onServerError", "The selected GGUF model file no longer exists.")
+            return
+        }
+
+        callBoot("onServerStarting", model.name)
+        try {
+            stopServerQuietly()
+
+            val started = nativeStartServer(buildServerArgs(model, settings))
+            if (!started) throw IOException("llama-server could not start.")
+
+            if (!waitForServerReady()) {
+                stopServerQuietly()
+                throw IOException("llama-server did not become ready. Check the model, context size and available RAM.")
             }
+
+            getPreferences().edit()
+                .putString("last_model_path", model.absolutePath)
+                .putString("last_model_name", model.name)
+                .apply()
+
+            mainHandler.post {
+                bootPageReady = false
+                webView.loadUrl(SERVER_URL)
+            }
+        } catch (error: Throwable) {
+            Log.e(TAG, "llama-server startup failed", error)
+            callBoot("onServerError", error.message ?: "llama-server failed to start.")
+        }
+    }
+
+    private fun waitForServerReady(): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + SERVER_START_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (!nativeServerActive()) return false
+
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL(SERVER_HEALTH_URL).openConnection() as HttpURLConnection
+                connection.connectTimeout = 700
+                connection.readTimeout = 700
+                connection.requestMethod = "GET"
+                if (connection.responseCode in 200..299) return true
+            } catch (_: Throwable) {
+                // A refused connection is expected while llama-server loads the GGUF.
+            } finally {
+                connection?.disconnect()
+            }
+            Thread.sleep(200)
+        }
+        return false
+    }
+
+    private fun stopServerQuietly() {
+        if (!nativeReady) return
+        try {
+            nativeStopServer()
+        } catch (error: Throwable) {
+            Log.w(TAG, "llama-server shutdown reported an error", error)
         }
     }
 
@@ -303,21 +514,40 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun callUi(functionName: String, vararg arguments: String) {
-        if (!::webView.isInitialized || !pageReady) return
+    private fun injectLlamaNavigation(view: WebView) {
+        try {
+            val script = assets.open("llama-integration.js").bufferedReader().use { it.readText() }
+            view.evaluateJavascript(script, null)
+        } catch (error: Throwable) {
+            Log.e(TAG, "Could not inject the Hamrah navigation layer", error)
+        }
+    }
+
+    private fun refreshInjectedUi() {
+        if (!::webView.isInitialized) return
+        webView.evaluateJavascript("window.HamrahApp&&window.HamrahApp.refresh();", null)
+    }
+
+    private fun showInjectedError(message: String) {
+        val encoded = JSONObject.quote(message)
+        if (!::webView.isInitialized) return
+        webView.evaluateJavascript("window.HamrahApp&&window.HamrahApp.showError($encoded);", null)
+    }
+
+    private fun callBoot(functionName: String, vararg arguments: String) {
+        if (!::webView.isInitialized || !bootPageReady) return
         val encoded = arguments.joinToString(",") { JSONObject.quote(it) }
-        val javascript = "if(window.HamrahUI && typeof window.HamrahUI['$functionName']==='function'){window.HamrahUI['$functionName']($encoded);}"
+        val javascript = "window.HamrahBoot&&typeof window.HamrahBoot['$functionName']==='function'&&window.HamrahBoot['$functionName']($encoded);"
         webView.post { webView.evaluateJavascript(javascript, null) }
     }
 
     override fun onDestroy() {
-        if (nativeReady) {
-            try { nativeStopGeneration() } catch (_: Throwable) { }
-            inferenceExecutor.execute {
-                try { nativeUnloadModel() } catch (_: Throwable) { }
-            }
+        try {
+            stopServerQuietly()
+        } catch (_: Throwable) {
         }
-        inferenceExecutor.shutdown()
+        engineExecutor.shutdownNow()
+
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("HamrahAndroid")
             webView.stopLoading()
