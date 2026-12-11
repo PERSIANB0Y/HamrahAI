@@ -72,7 +72,7 @@ class MainActivity : Activity() {
             val chunk = synchronized(lock) {
                 mainHandler.removeCallbacks(flushRunnable)
                 scheduled = false
-                if (buffer.isEmpty()) null
+                if (buffer.length == 0) null
                 else buffer.toString().also { buffer.setLength(0) }
             }
             if (chunk != null) callUi("onToken", chunk)
@@ -188,6 +188,7 @@ class MainActivity : Activity() {
                 try {
                     nativeGenerate(cleaned, DEFAULT_MAX_TOKENS, callback)
                 } catch (error: Throwable) {
+                    tokenBatcher.flush()
                     Log.e(TAG, "Native generation failed", error)
                     callUi("onGenerationError", error.message ?: "خطای ناشناخته در تولید متن")
                 }
