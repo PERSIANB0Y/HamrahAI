@@ -22,6 +22,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -46,6 +49,7 @@ class MainActivity : Activity() {
     @Volatile private var nativeReady = false
     @Volatile private var bootPageReady = false
     @Volatile private var activityDestroyed = false
+    @Volatile private var chatInProgress = false
 
     private val modelDirectory: File by lazy {
         File(filesDir, "models").apply { mkdirs() }
@@ -203,6 +207,18 @@ class MainActivity : Activity() {
                 return "Saved. Restarting llama-server with the new settings."
             }
             return "Engine settings saved. Select a GGUF model to start llama-server."
+        }
+
+        @JavascriptInterface
+        fun sendMessage(messagesJson: String): String {
+            if (activityDestroyed) return "The app is closing."
+            if (!nativeReady || !nativeServerActive()) return "Load a model before sending a message."
+            synchronized(this@MainActivity) {
+                if (chatInProgress) return "A response is already being generated."
+                chatInProgress = true
+            }
+            engineExecutor.execute { streamChat(messagesJson) }
+            return "Message queued."
         }
 
         @JavascriptInterface
@@ -530,6 +546,60 @@ class MainActivity : Activity() {
             nativeStopServer()
         } catch (error: Throwable) {
             Log.w(TAG, "llama-server shutdown reported an error", error)
+        }
+    }
+
+    private fun streamChat(messagesJson: String) {
+        var connection: HttpURLConnection? = null
+        try {
+            if (!nativeServerActive()) throw IOException("The llama.cpp server is not running.")
+            val messages = JSONArray(messagesJson)
+            if (messages.length() == 0) throw IOException("There is no message to send.")
+            val settings = readEngineSettings()
+            val payload = JSONObject()
+                .put("messages", messages)
+                .put("stream", true)
+                .put("temperature", settings.optDouble("temperature", 0.75))
+                .put("top_p", settings.optDouble("topP", 0.9))
+                .put("repeat_penalty", settings.optDouble("repeatPenalty", 1.1))
+                .put("max_tokens", settings.optInt("predictTokens", 6000))
+            connection = URL("http://127.0.0.1:$SERVER_PORT/v1/chat/completions").openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 10000
+            connection.readTimeout = 0
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Accept", "text/event-stream")
+            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val errorBody = (connection.errorStream ?: connection.inputStream).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                throw IOException("llama.cpp returned HTTP $code: $errorBody")
+            }
+            BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { reader ->
+                while (!activityDestroyed) {
+                    val line = reader.readLine() ?: break
+                    if (!line.startsWith("data:")) continue
+                    val data = line.substringAfter("data:").trim()
+                    if (data == "[DONE]") break
+                    try {
+                        val chunk = JSONObject(data)
+                        val choices = chunk.optJSONArray("choices") ?: continue
+                        val delta = choices.optJSONObject(0)?.optJSONObject("delta") ?: continue
+                        val content = delta.opt("content")
+                        if (content is String && content.isNotEmpty()) callShell("onChatToken", content)
+                    } catch (parseError: Throwable) {
+                        Log.w(TAG, "Ignoring malformed chat stream chunk", parseError)
+                    }
+                }
+            }
+            callShell("onChatComplete")
+        } catch (error: Throwable) {
+            Log.e(TAG, "Chat completion failed", error)
+            callShell("onChatError", error.message ?: "Chat request failed.")
+        } finally {
+            connection?.disconnect()
+            chatInProgress = false
         }
     }
 

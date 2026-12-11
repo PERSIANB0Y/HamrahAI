@@ -1,8 +1,8 @@
-name: Build Hamrah AI APK
+name: Build HamrahAI
 
 on:
   push:
-    branches: [main]
+    branches: [main, simple-chat-engine-rebuild]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -17,7 +17,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout source and llama.cpp submodule
         uses: actions/checkout@v4
@@ -30,17 +29,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Node for upstream Llama Chat assets
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: app/src/main/cpp/llama.cpp/ui/apps/chat/package-lock.json
-
-      - name: Verify WebView shell and native bridge wiring
+      - name: Verify the single-screen chat and native API bridge
         run: |
           node --check app/src/main/assets/app.js
-          python3 scripts/check-ui.py
+          python3 scripts/check-chat.py
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -50,11 +42,7 @@ jobs:
       - name: Install Android SDK, NDK and CMake
         run: |
           yes | sdkmanager --licenses
-          sdkmanager \
-            "platforms;android-35" \
-            "build-tools;35.0.0" \
-            "ndk;27.2.12479018" \
-            "cmake;3.22.1"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -64,9 +52,9 @@ jobs:
       - name: Build optimized Android APK
         run: gradle --no-daemon clean assembleRelease
 
-      - name: Upload optimized APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HamrahAI-release
+          name: HamrahAI-chat-release
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
