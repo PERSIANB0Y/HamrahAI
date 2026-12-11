@@ -152,6 +152,9 @@
         const bridge = window.HamrahAndroid;
         if (!bridge || typeof bridge.generate !== "function") {
             setGenerating(false);
+            if (state.assistantContent && !state.assistantContent.textContent) {
+                state.assistantContent.closest(".chat-message")?.remove();
+            }
             state.assistantContent = null;
             addMessage("error", "ارتباط با بخش Android برقرار نیست.");
             return;
@@ -161,6 +164,9 @@
             bridge.generate(prompt);
         } catch (_) {
             setGenerating(false);
+            if (state.assistantContent && !state.assistantContent.textContent) {
+                state.assistantContent.closest(".chat-message")?.remove();
+            }
             state.assistantContent = null;
             addMessage("error", "ارسال پیام به موتور محلی ناموفق بود. دوباره تلاش کن.");
         }
