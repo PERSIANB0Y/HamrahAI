@@ -90,13 +90,14 @@ class MainActivity : Activity() {
                     super.onPageFinished(view, url)
                     if (url == null) return
 
-                    if (url.startsWith(SERVER_URL)) {
-                        injectLlamaNavigation(view ?: return)
-                    } else if (url.startsWith("file:///android_asset/")) {
+                    // The WebView always stays on the Hamrah shell. Llama Chat runs
+                    // in an iframe and is never modified by runtime DOM injection.
+                    if (url.startsWith("file:///android_asset/")) {
                         bootPageReady = true
                         if (!nativeReady) {
-                            callBoot("onServerError", "The embedded llama.cpp server could not be loaded.")
+                            callShell("onServerError", "The embedded llama.cpp server could not be loaded.")
                         } else {
+                            callShell("onNativeReady")
                             loadLastModelIfAvailable()
                         }
                     }
@@ -171,14 +172,14 @@ class MainActivity : Activity() {
                             .remove("last_model_path")
                             .remove("last_model_name")
                             .apply()
-                        runOnUiThread { webView.loadUrl("file:///android_asset/index.html") }
+                        runOnUiThread { callShell("onServerStopped") }
                     }
 
                     if (!model.delete()) throw IOException("Could not remove " + model.name)
-                    runOnUiThread { refreshInjectedUi() }
+                    runOnUiThread { refreshShell() }
                 } catch (error: Throwable) {
                     Log.e(TAG, "Model removal failed", error)
-                    showInjectedError(error.message ?: "Model removal failed.")
+                    showShellError(error.message ?: "Model removal failed.")
                 }
             }
             return "Model removal queued."
@@ -297,7 +298,7 @@ class MainActivity : Activity() {
         try {
             startActivityForResult(intent, REQUEST_PICK_MODEL)
         } catch (error: Throwable) {
-            callBoot("onModelError", error.message ?: "The file picker is unavailable.")
+            callShell("onModelError", error.message ?: "The file picker is unavailable.")
         }
     }
 
@@ -311,11 +312,11 @@ class MainActivity : Activity() {
 
     private fun importAndLoadModel(uri: Uri) {
         if (!nativeReady) {
-            callBoot("onServerError", "The embedded llama.cpp server is not available.")
+            callShell("onServerError", "The embedded llama.cpp server is not available.")
             return
         }
 
-        callBoot("onModelLoading", "Importing GGUF into private app storage…")
+        callShell("onModelLoading", "Importing GGUF into private app storage…")
         engineExecutor.execute {
             var partial: File? = null
             try {
@@ -352,7 +353,7 @@ class MainActivity : Activity() {
                                 val percent = ((copied * 100L) / expectedSize).coerceIn(0L, 100L).toInt()
                                 if (percent != lastPercent) {
                                     lastPercent = percent
-                                    callBoot("onModelCopyProgress", percent.toString())
+                                    callShell("onModelCopyProgress", percent.toString())
                                 }
                             }
                         }
@@ -383,7 +384,7 @@ class MainActivity : Activity() {
             } catch (error: Throwable) {
                 partial?.takeIf { it.exists() }?.delete()
                 Log.e(TAG, "Model import failed", error)
-                callBoot("onModelError", error.message ?: "Model import failed.")
+                callShell("onModelError", error.message ?: "Model import failed.")
             }
         }
     }
@@ -394,7 +395,7 @@ class MainActivity : Activity() {
         val savedName = getPreferences().getString("last_model_name", File(savedPath).name) ?: File(savedPath).name
         val file = File(savedPath)
         if (file.isFile && file.length() > 0L) {
-            callBoot("onModelLoading", "Starting " + savedName + "…")
+            callShell("onModelLoading", "Starting " + savedName + "…")
             engineExecutor.execute { startServerForModel(file, readEngineSettings()) }
         }
     }
@@ -421,15 +422,15 @@ class MainActivity : Activity() {
 
     private fun startServerForModel(model: File, settings: JSONObject) {
         if (!nativeReady) {
-            callBoot("onServerError", "The embedded llama.cpp server is not available.")
+            callShell("onServerError", "The embedded llama.cpp server is not available.")
             return
         }
         if (!model.isFile || model.extension.lowercase() != "gguf") {
-            callBoot("onServerError", "The selected GGUF model file no longer exists.")
+            callShell("onServerError", "The selected GGUF model file no longer exists.")
             return
         }
 
-        callBoot("onServerStarting", model.name)
+        callShell("onServerStarting", model.name)
         try {
             stopServerQuietly()
 
@@ -446,13 +447,10 @@ class MainActivity : Activity() {
                 .putString("last_model_name", model.name)
                 .apply()
 
-            mainHandler.post {
-                bootPageReady = false
-                webView.loadUrl(SERVER_URL)
-            }
+            callShell("onServerReady", model.name)
         } catch (error: Throwable) {
             Log.e(TAG, "llama-server startup failed", error)
-            callBoot("onServerError", error.message ?: "llama-server failed to start.")
+            callShell("onServerError", error.message ?: "llama-server failed to start.")
         }
     }
 
@@ -514,30 +512,25 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun injectLlamaNavigation(view: WebView) {
-        try {
-            val script = assets.open("llama-integration.js").bufferedReader().use { it.readText() }
-            view.evaluateJavascript(script, null)
-        } catch (error: Throwable) {
-            Log.e(TAG, "Could not inject the Hamrah navigation layer", error)
+    private fun refreshShell() {
+        if (!::webView.isInitialized || !bootPageReady) return
+        webView.post {
+            webView.evaluateJavascript("window.HamrahApp&&window.HamrahApp.refresh();", null)
         }
     }
 
-    private fun refreshInjectedUi() {
-        if (!::webView.isInitialized) return
-        webView.evaluateJavascript("window.HamrahApp&&window.HamrahApp.refresh();", null)
-    }
-
-    private fun showInjectedError(message: String) {
+    private fun showShellError(message: String) {
+        if (!::webView.isInitialized || !bootPageReady) return
         val encoded = JSONObject.quote(message)
-        if (!::webView.isInitialized) return
-        webView.evaluateJavascript("window.HamrahApp&&window.HamrahApp.showError($encoded);", null)
+        webView.post {
+            webView.evaluateJavascript("window.HamrahApp&&window.HamrahApp.showError($encoded);", null)
+        }
     }
 
-    private fun callBoot(functionName: String, vararg arguments: String) {
+    private fun callShell(functionName: String, vararg arguments: String) {
         if (!::webView.isInitialized || !bootPageReady) return
         val encoded = arguments.joinToString(",") { JSONObject.quote(it) }
-        val javascript = "window.HamrahBoot&&typeof window.HamrahBoot['$functionName']==='function'&&window.HamrahBoot['$functionName']($encoded);"
+        val javascript = "window.HamrahApp&&typeof window.HamrahApp['$functionName']==='function'&&window.HamrahApp['$functionName']($encoded);"
         webView.post { webView.evaluateJavascript(javascript, null) }
     }
 
