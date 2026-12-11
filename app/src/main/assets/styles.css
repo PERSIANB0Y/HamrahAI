@@ -970,3 +970,22 @@ textarea:focus-visible {
         transition-duration: .01ms !important;
     }
 }
+
+
+/* Llama-inspired conversation refresh and Android viewport repair */
+:root{--bg:#0b0d10;--surface:#14171c;--surface-2:#1b2027;--border:#2a3039;--muted:#9aa4b2;--cyan:#b7e4d3;--purple:#c5b7f5;--text:#edf1f5}
+html{height:100%;min-height:0;overflow:hidden}body{height:100%;min-height:0;overflow:hidden;background:var(--bg)}
+.app-shell{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.topbar{flex:0 0 auto;padding-top:max(14px,env(safe-area-inset-top));background:rgba(11,13,16,.96);border-bottom:1px solid rgba(255,255,255,.045)}
+#app-content{flex:1 1 0%;min-height:0;height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;padding-bottom:max(28px,env(safe-area-inset-bottom))}
+.bottom-nav{position:relative;flex:0 0 auto;z-index:20;padding-bottom:max(10px,env(safe-area-inset-bottom))}.page{min-height:100%}
+.hero-card,.engine-panel,.feature-panel{border-color:#303943;background:linear-gradient(145deg,#191f26,#12161b);box-shadow:0 16px 38px rgba(0,0,0,.18)}
+.brand-logo{background:linear-gradient(145deg,#c8e8d9,#8fb8aa);color:#102019}.eyebrow,.message-label{color:var(--cyan)}
+.primary-button{color:#122019;background:linear-gradient(135deg,#c8e8d9,#9dcab8)}
+.chat-messages{min-height:240px;max-height:none;height:clamp(240px,42vh,560px);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;border:1px solid #303943;background:#101419}
+.chat-message{background:#1a2027;border-color:#303943}.chat-message.user{background:#20352f;border-color:#45675a}
+.chat-form{position:sticky;bottom:0;z-index:4;background:rgba(24,29,35,.97);border-color:#39434e;backdrop-filter:blur(18px)}.chat-form textarea{min-height:64px;max-height:28vh}
+.send-button{background:#c3e5d5;color:#14221b}.nav-item.active{color:#c3e5d5}.action-card,.metric-card{background:#151a20;border-color:#2d353f}
+.page-heading{padding-top:20px}#local{padding-bottom:18px}#local .chat-heading{margin-top:22px}
+@media(max-height:650px){.topbar{padding-top:8px;padding-bottom:8px}#app-content{padding-top:4px}.chat-messages{height:32vh;min-height:150px}.chat-form textarea{min-height:48px}}
+@media(prefers-reduced-motion:reduce){.page{animation:none}}

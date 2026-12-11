@@ -15,6 +15,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.WindowManager
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -59,6 +60,7 @@ class MainActivity : Activity() {
 
         window.statusBarColor = Color.rgb(8, 13, 25)
         window.navigationBarColor = Color.rgb(8, 13, 25)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         try {
             System.loadLibrary("hamrahai-native")
@@ -71,7 +73,8 @@ class MainActivity : Activity() {
         }
 
         webView = WebView(this).apply {
-            setBackgroundColor(Color.rgb(8, 13, 25))
+            setBackgroundColor(Color.rgb(11, 13, 16))
+            overScrollMode = WebView.OVER_SCROLL_NEVER
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true

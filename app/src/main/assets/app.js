@@ -24,12 +24,35 @@
             button.classList.toggle("active", button.dataset.page === pageName);
         });
 
-        document.getElementById("app-content").scrollTo({ top: 0, behavior: "instant" });
+        const scroller = document.getElementById("app-content");
+        if (scroller) scroller.scrollTo({ top: 0, behavior: "auto" });
+        window.setTimeout(() => { if (pageName === "local") keepChatVisible(); }, 80);
     }
 
     navigationButtons.forEach(button => {
         button.addEventListener("click", () => showPage(button.dataset.page));
     });
+
+    function keepChatVisible() {
+        if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function scrollFocusedInputIntoView() {
+        window.setTimeout(() => {
+            const scroller = document.getElementById("app-content");
+            if (!scroller || !chatInput) return;
+            const rect = chatInput.getBoundingClientRect();
+            const viewportBottom = window.visualViewport ? window.visualViewport.offsetTop + window.visualViewport.height : window.innerHeight;
+            if (rect.bottom > viewportBottom - 16) scroller.scrollTop += rect.bottom - viewportBottom + 24;
+        }, 180);
+    }
+
+    chatInput.addEventListener("focus", scrollFocusedInputIntoView);
+    window.addEventListener("resize", scrollFocusedInputIntoView);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", scrollFocusedInputIntoView);
+        window.visualViewport.addEventListener("scroll", scrollFocusedInputIntoView);
+    }
 
     function setModelState(title, details, state) {
         document.getElementById("modelTitle").textContent = title;
@@ -147,7 +170,7 @@
         onToken(token) {
             if (!currentAssistantNode) currentAssistantNode = addMessage("assistant", "");
             currentAssistantNode.textContent += token;
-            chatMessages.scrollTop = chatMessages.scrollHeight;
+            keepChatVisible();
         },
 
         onGenerationComplete() {
