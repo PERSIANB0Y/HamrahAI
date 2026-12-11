@@ -284,7 +284,7 @@
         for (const [key, id] of entries) {
             const input = $("#" + id);
             const value = input.valueAsNumber;
-            if (!Number.isFinite(value) || value < Number(input.min) || value > Number(input.max)) {
+            if (!Number.isFinite(value) || !input.checkValidity() || value < Number(input.min) || value > Number(input.max)) {
                 input.focus();
                 throw new Error("Check the value for " + input.previousElementSibling.textContent + ".");
             }
@@ -362,7 +362,7 @@
         const status = parseNativeJson("getEngineStatus", {});
         nativeReady = Boolean(status.nativeReady);
         engineReady = Boolean(status.serverActive);
-        selectedModel = status.model || selectedModel || "";
+        selectedModel = status.model || "";
 
         if (engineReady) {
             setBadge("Server ready", "ready");
@@ -417,6 +417,10 @@
             ui.frame.hidden = true;
             ui.chatWelcome.hidden = false;
             ui.welcomeMessage.textContent = "Starting " + (modelName || "the selected model") + " with llama-server…";
+        } else if (currentSection === "settings" && settingsTab === "ui") {
+            hideFrame();
+            ui.uiPane.hidden = false;
+            $("#uiSettingsLoading").hidden = false;
         }
         if (currentSection === "models") renderModels();
     }
@@ -482,8 +486,11 @@
     }
 
     function onError(message, modelError) {
-        engineReady = false;
-        setBadge(modelError ? "Model error" : "Server error", "error");
+        const status = parseNativeJson("getEngineStatus", {});
+        engineReady = Boolean(status.serverActive);
+        if (status.model !== undefined) selectedModel = status.model || "";
+        if (engineReady) setBadge("Server ready", "ready");
+        else setBadge(modelError ? "Model error" : "Server error", "error");
         updateDrawerModel();
         toast(message || "An unexpected engine error occurred.");
         ui.modelsStatus.textContent = message || "An unexpected engine error occurred.";
