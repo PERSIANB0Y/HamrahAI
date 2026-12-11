@@ -203,7 +203,7 @@ class MainActivity : Activity() {
         fun stopServer(): String {
             engineExecutor.execute {
                 stopServerQuietly()
-                runOnUiThread { webView.loadUrl("file:///android_asset/index.html") }
+                runOnUiThread { callShell("onServerStopped") }
             }
             return "Server shutdown queued."
         }
