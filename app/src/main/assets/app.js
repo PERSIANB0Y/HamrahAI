@@ -273,6 +273,8 @@
         $("#engineTab").setAttribute("aria-selected", String(isEngine));
         $("#uiTab").setAttribute("aria-selected", String(!isEngine));
 
+        $("#openUiSettingsButton").disabled = !engineReady;
+
         if (isEngine) {
             hideFrame();
             ui.enginePane.hidden = false;
