@@ -150,11 +150,17 @@ button:focus-visible,input:focus-visible{outline:2px solid #aaa;outline-offset:2
 .llama-frame.frame-settings-ui{top:152px;left:0;right:0;bottom:0;width:100%;height:calc(100% - 152px);z-index:5}
 .toast{position:fixed;z-index:100;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:min(420px,calc(100vw - 32px));padding:11px 14px;border:1px solid #424242;border-radius:9px;background:#242424;color:var(--fg);font-size:11px;line-height:1.6;box-shadow:0 8px 35px #0008}
 @media(min-width:769px){
-    .menu-toggle{display:none}
     .app-drawer{width:242px;transform:translateX(0);transition:none}
     .drawer-close{display:none}
     .drawer-backdrop{display:none!important}
     .workspace{width:calc(100% - 242px);margin-left:242px}
+    body.chat-mode .app-drawer:not(.is-open){transform:translateX(-102%)}
+    body.chat-mode .app-drawer.is-open{transform:translateX(0)}
+    body.chat-mode .drawer-close{display:grid}
+    body.chat-mode .drawer-backdrop:not([hidden]){display:block!important}
+    body.chat-mode .workspace{width:100%;margin-left:0}
+    body.chat-mode .menu-toggle{display:grid}
+    body:not(.chat-mode) .menu-toggle{display:none}
 }
 @media(max-width:600px){
     .app-topbar{gap:8px;padding-right:11px;padding-left:11px}
