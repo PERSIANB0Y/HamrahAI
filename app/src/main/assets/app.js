@@ -97,7 +97,7 @@
         ui.drawer.inert = !menuOpen;
         ui.menu.hidden = desktop && !upstreamMode;
         ui.menu.setAttribute("aria-expanded", String(menuOpen));
-        ui.menu.setAttribute("aria-label", menuOpen ? "Close Hamrah menu" : "Open Hamrah menu");
+        ui.menu.setAttribute("aria-label", menuOpen ? "Close app sections" : "Open app sections");
         ui.backdrop.hidden = (desktop && !upstreamMode) || !menuOpen;
     }
 
@@ -552,6 +552,7 @@
         if (status.model !== undefined) selectedModel = status.model || "";
         if (engineReady) setBadge("Server ready", "ready");
         else setBadge(modelError ? "Model error" : "Server error", "error");
+        $("#stopEngineButton").disabled = !engineReady;
         updateDrawerModel();
         toast(message || "An unexpected engine error occurred.");
         ui.modelsStatus.textContent = message || "An unexpected engine error occurred.";
