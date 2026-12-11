@@ -41,6 +41,44 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val inferenceExecutor = Executors.newSingleThreadExecutor()
 
+    /**
+     * Coalesces native token callbacks into small UI updates. llama.cpp still
+     * streams every token, but WebView receives at most one update per frame
+     * window (or after 128 buffered characters), reducing bridge/layout churn.
+     */
+    private inner class UiTokenBatcher {
+        private val lock = Any()
+        private val buffer = StringBuilder()
+        private var scheduled = false
+        private val flushRunnable = Runnable { flush() }
+
+        fun append(token: String) {
+            var flushNow = false
+            synchronized(lock) {
+                buffer.append(token)
+                if (buffer.length >= 128) {
+                    mainHandler.removeCallbacks(flushRunnable)
+                    scheduled = false
+                    flushNow = true
+                } else if (!scheduled) {
+                    scheduled = true
+                    mainHandler.postDelayed(flushRunnable, 32L)
+                }
+            }
+            if (flushNow) flush()
+        }
+
+        fun flush() {
+            val chunk = synchronized(lock) {
+                mainHandler.removeCallbacks(flushRunnable)
+                scheduled = false
+                if (buffer.isEmpty()) null
+                else buffer.toString().also { buffer.setLength(0) }
+            }
+            if (chunk != null) callUi("onToken", chunk)
+        }
+    }
+
     @Volatile private var nativeReady = false
     @Volatile private var modelReady = false
     @Volatile private var pageReady = false
@@ -130,16 +168,19 @@ class MainActivity : Activity() {
                     return@execute
                 }
 
+                val tokenBatcher = UiTokenBatcher()
                 val callback = object : NativeGenerationCallback {
                     override fun onToken(token: String) {
-                        callUi("onToken", token)
+                        tokenBatcher.append(token)
                     }
 
                     override fun onComplete() {
+                        tokenBatcher.flush()
                         callUi("onGenerationComplete")
                     }
 
                     override fun onError(message: String) {
+                        tokenBatcher.flush()
                         callUi("onGenerationError", message)
                     }
                 }
