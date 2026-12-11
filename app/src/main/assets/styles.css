@@ -141,7 +141,9 @@ button:focus-visible,input:focus-visible{outline:2px solid #aaa;outline-offset:2
 .text-button{min-height:34px;padding:5px 9px;border:0;border-radius:7px;background:transparent;color:var(--fg-muted);font-size:11px}
 .text-button:hover{background:var(--surface-hover);color:var(--fg)}
 .settings-note{margin:14px 0 0;color:var(--fg-subtle);font-size:10px;line-height:1.7}
-.ui-settings-pane{display:none}
+.ui-settings-pane{display:block}
+.ui-settings-loading{margin:18px 0;padding:22px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg-muted);font-size:12px;line-height:1.75}
+.ui-settings-loading p{margin:0 0 14px}
 .settings-screen.ui-mode{z-index:6;pointer-events:none;background:transparent}
 .settings-screen.ui-mode .screen-header,.settings-screen.ui-mode .settings-tabs{pointer-events:auto;background:var(--page)}
 .settings-screen.ui-mode .settings-pane{display:none}
