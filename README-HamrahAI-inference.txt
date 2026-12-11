@@ -1,54 +1,45 @@
-HAMRAH AI — EMBEDDED LLAMA-SERVER BUILD
+HAMRAH AI — SINGLE-SCREEN LLAMA.CPP CHAT
 
 Pinned llama.cpp submodule:
 b03a763b5bb0d967ca55f371fc2e671c30615855
 
 ARCHITECTURE
-- The APK statically links the pinned llama.cpp sources into libhamrahai-native.so.
-- The upstream llama-server implementation runs in-process on a dedicated native thread.
-- llama-server serves the upstream Llama Chat web app from http://127.0.0.1:8080/.
-- Android WebView opens that local server. HamrahAI adds five app sections around the official chat UI: Chat, Model Manager, Network Jobs, Wallet and Settings.
-- Settings has Engine Settings (llama-server parameters) and UI Settings (the upstream Llama Chat settings page).
-- Model files are imported as single-file GGUF into filesDir/models. The server binds to 127.0.0.1 only; it is not exposed to the LAN.
-- The server's HTTP implementation, model loading, chat completion API, streaming, sampling, and context management are upstream llama.cpp code.
+- The Android ARM64 APK builds llama.cpp into libhamrahai-native.so.
+- The upstream llama-server implementation runs in-process on a native thread.
+- The app UI is a single local WebView page from app/src/main/assets. It does not load the llama-server root page and does not embed an iframe.
+- The app sends chat history to http://127.0.0.1:8080/v1/chat/completions through a native Android HTTP bridge and streams SSE tokens back into the WebView.
+- GGUF files are copied into filesDir/models using a temporary partial file and an atomic-style rename/backup flow.
+- The server binds to 127.0.0.1 only and is not exposed to the LAN.
 
-PERFORMANCE BUILD
-- Android builds are arm64-v8a and always use CMake Release optimization, including local debug-variant native builds.
-- GGML_CPU_KLEIDIAI is enabled to compile Arm-optimized CPU kernels where supported by the device.
-- The old hand-written JNI token loop is no longer the active inference path.
-- The default engine profile matches the requested CLI values:
-    --host 127.0.0.1
-    --port 8080
-    --ctx-size 8192
-    --n-predict 6000
-    --temp 0.75
-    --top-p 0.9
-    --repeat-penalty 1.1
-    --threads <device setting>
-    --threads-batch <device setting>
-- The default output/context values are intentionally editable. Large contexts use more RAM and may cause Android to kill the process on devices with limited memory.
-- Vulkan is not enabled in this build. KleidiAI is CPU acceleration, not GPU acceleration.
+MODEL SETTINGS
+Defaults passed to llama-server:
+  --host 127.0.0.1
+  --port 8080
+  --ctx-size 8192
+  --n-predict 6000
+  --temp 0.75
+  --top-p 0.9
+  --repeat-penalty 1.1
+  --threads <device setting>
+  --threads-batch <device setting>
+
+The defaults are intentionally conservative starting values, not a promise that every model fits every device. Context and model size determine RAM requirements. Vulkan is disabled; Arm CPU kernels including KleidiAI are enabled where supported.
 
 BUILD
 - Clone with submodules: git clone --recursive ...
-- Install Android SDK, NDK 27.2.12479018, CMake 3.22.1, JDK 17, and Node.js 22.
-- Gradle/CMake invokes npm ci and npm run build to compile the upstream Llama Chat UI into llama-server's embedded assets.
-- Build an optimized installable test APK: gradle --no-daemon clean assembleRelease
-- CI performs the same release build on pushes and pull requests.
+- Install Android SDK platform 35, NDK 27.2.12479018, CMake 3.22.1, JDK 17, and Gradle 8.11.1.
+- Build an optimized test APK: gradle --no-daemon clean assembleRelease
+- CI runs JavaScript syntax checks, structural chat/native-bridge checks, and the Android Release build.
 
-CLI EQUIVALENT
-The engine settings screen generates the equivalent of:
-  llama-server --model <private-model-path> \
-    --host 127.0.0.1 --port 8080 \
-    --ctx-size 8192 --n-predict 6000 \
-    --temp 0.75 --top-p 0.9 --repeat-penalty 1.1
+INFERENCE FLOW
+1. The Android document picker selects a single-file .gguf.
+2. HamrahAI copies it to private app storage and verifies the copy completed.
+3. The app starts the embedded llama_server with the absolute private model path.
+4. Readiness is determined from the server health endpoint, not from its web UI root.
+5. The chat bridge posts OpenAI-compatible chat messages to /v1/chat/completions and forwards streamed content tokens to the local chat UI.
 
-The server is embedded and starts through llama_server(argc, argv) inside the APK's JNI library. Android does not copy an ELF executable to app storage and try to exec it.
-
-LIMITATIONS THAT REMAIN
+LIMITATIONS
 - Only single-file GGUF import is implemented; split GGUF support is not included.
-- Network Jobs currently has no coordinator, scheduler, or queue backend.
-- Wallet/token balance and token price are not fabricated; a real token contract/ledger and price source must be connected before those values can be displayed.
-- There is no Vulkan backend in this branch.
-- Device token/s should be measured on the same phone, same GGUF, same context, same prompt, same output length, and similar thermal state. The release build and server architecture remove known overheads but do not guarantee a particular tokens/second figure.
-- The release APK in CI is signed with the standard debug key for testing. A production release needs a private signing key.
+- Vulkan/GPU offload is not enabled.
+- Actual load success, sustained generation speed, RAM use and thermal behavior must be tested on the target handset and chosen GGUF.
+- The CI release APK is signed with the standard debug key for testing. A production release requires a private signing key.
