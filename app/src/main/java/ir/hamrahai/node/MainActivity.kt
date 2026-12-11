@@ -45,6 +45,7 @@ class MainActivity : Activity() {
 
     @Volatile private var nativeReady = false
     @Volatile private var bootPageReady = false
+    @Volatile private var activityDestroyed = false
 
     private val modelDirectory: File by lazy {
         File(filesDir, "models").apply { mkdirs() }
@@ -131,7 +132,8 @@ class MainActivity : Activity() {
     private inner class AndroidBridge {
         @JavascriptInterface
         fun pickModel() {
-            mainHandler.post { openModelPicker() }
+            if (activityDestroyed) return
+            mainHandler.post { if (!activityDestroyed) openModelPicker() }
         }
 
         @JavascriptInterface
@@ -155,6 +157,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun loadModel(fileName: String): String {
+            if (activityDestroyed) return "The app is closing."
             val model = resolveModelFile(fileName) ?: return "Invalid model file."
             engineExecutor.execute { startServerForModel(model, readEngineSettings()) }
             return "Model load queued."
@@ -162,6 +165,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun deleteModel(fileName: String): String {
+            if (activityDestroyed) return "The app is closing."
             val model = resolveModelFile(fileName) ?: return "Invalid model file."
             engineExecutor.execute {
                 try {
@@ -188,6 +192,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun restartEngine(settingsJson: String): String {
+            if (activityDestroyed) return "The app is closing."
             val settings = normalizeEngineSettings(settingsJson)
             getPreferences().edit().putString("engine_settings", settings.toString()).apply()
 
@@ -202,6 +207,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun stopServer(): String {
+            if (activityDestroyed) return "The app is closing."
             engineExecutor.execute {
                 stopServerQuietly()
                 runOnUiThread { callShell("onServerStopped") }
@@ -291,6 +297,7 @@ class MainActivity : Activity() {
     }
 
     private fun openModelPicker() {
+        if (activityDestroyed) return
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -312,6 +319,7 @@ class MainActivity : Activity() {
     }
 
     private fun importAndLoadModel(uri: Uri) {
+        if (activityDestroyed) return
         if (!nativeReady) {
             callShell("onServerError", "The embedded llama.cpp server is not available.")
             return
@@ -350,6 +358,9 @@ class MainActivity : Activity() {
                     FileOutputStream(partialFile).use { output ->
                         val buffer = ByteArray(1024 * 1024)
                         while (true) {
+                            if (activityDestroyed || Thread.currentThread().isInterrupted) {
+                                throw IOException("Model import was cancelled because the app is closing.")
+                            }
                             val count = source.read(buffer)
                             if (count < 0) break
                             output.write(buffer, 0, count)
@@ -367,6 +378,7 @@ class MainActivity : Activity() {
                     }
                 }
 
+                if (activityDestroyed) throw IOException("Model import was cancelled because the app is closing.")
                 if (copied == 0L) throw IOException("The selected model file is empty.")
                 if (expectedSize > 0 && copied != expectedSize) {
                     throw IOException("Model import was incomplete. Please select the file again.")
@@ -425,7 +437,7 @@ class MainActivity : Activity() {
     }
 
     private fun loadLastModelIfAvailable() {
-        if (!nativeReady || nativeServerActive()) return
+        if (activityDestroyed || !nativeReady || nativeServerActive()) return
         val savedPath = getPreferences().getString("last_model_path", null) ?: return
         val savedName = getPreferences().getString("last_model_name", File(savedPath).name) ?: File(savedPath).name
         val file = File(savedPath)
@@ -456,6 +468,7 @@ class MainActivity : Activity() {
     }
 
     private fun startServerForModel(model: File, settings: JSONObject) {
+        if (activityDestroyed) return
         if (!nativeReady) {
             callShell("onServerError", "The embedded llama.cpp server is not available.")
             return
@@ -491,7 +504,7 @@ class MainActivity : Activity() {
 
     private fun waitForServerReady(): Boolean {
         val deadline = SystemClock.elapsedRealtime() + SERVER_START_TIMEOUT_MS
-        while (SystemClock.elapsedRealtime() < deadline) {
+        while (!activityDestroyed && SystemClock.elapsedRealtime() < deadline) {
             if (!nativeServerActive()) return false
 
             var connection: HttpURLConnection? = null
@@ -563,18 +576,23 @@ class MainActivity : Activity() {
     }
 
     private fun callShell(functionName: String, vararg arguments: String) {
-        if (!::webView.isInitialized || !bootPageReady) return
+        if (activityDestroyed || !::webView.isInitialized || !bootPageReady) return
         val encoded = arguments.joinToString(",") { JSONObject.quote(it) }
         val javascript = "window.HamrahApp&&typeof window.HamrahApp['$functionName']==='function'&&window.HamrahApp['$functionName']($encoded);"
         webView.post { webView.evaluateJavascript(javascript, null) }
     }
 
     override fun onDestroy() {
+        activityDestroyed = true
+        bootPageReady = false
         try {
-            stopServerQuietly()
-        } catch (_: Throwable) {
+            engineExecutor.execute { stopServerQuietly() }
+            engineExecutor.shutdown()
+        } catch (error: Throwable) {
+            Log.w(TAG, "Could not queue server shutdown", error)
+            engineExecutor.shutdownNow()
+            Thread({ stopServerQuietly() }, "HamrahAI-Server-Shutdown").start()
         }
-        engineExecutor.shutdownNow()
 
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("HamrahAndroid")
