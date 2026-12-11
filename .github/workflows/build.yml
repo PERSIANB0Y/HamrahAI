@@ -33,6 +33,11 @@ jobs:
           cache: npm
           cache-dependency-path: app/src/main/cpp/llama.cpp/ui/apps/chat/package-lock.json
 
+      - name: Verify WebView shell and native bridge wiring
+        run: |
+          node --check app/src/main/assets/app.js
+          python3 scripts/check-ui.py
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
