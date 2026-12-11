@@ -42,6 +42,7 @@
     let nativeReady = false;
     let engineReady = false;
     let engineLoading = false;
+    let modelImporting = false;
     let selectedModel = "";
     let frameRoute = "";
     let toastTimer = 0;
@@ -133,8 +134,12 @@
     }
 
     function updateWelcomeActions() {
-        ui.welcomeStart.hidden = engineReady || engineLoading || !selectedModel;
-        ui.welcomeStart.disabled = false;
+        const busy = engineLoading || modelImporting;
+        ui.welcomeStart.hidden = engineReady || busy || !selectedModel;
+        ui.welcomeStart.disabled = busy;
+        [ui.topImport, $("#welcomeImportButton"), $("#modelsImportButton")].forEach((button) => {
+            button.disabled = busy;
+        });
     }
 
     function startSelectedModel() {
@@ -407,6 +412,7 @@
             setBadge("Engine stopped", "idle");
         }
         updateDrawerModel();
+        updateWelcomeActions();
         $("#stopEngineButton").disabled = !engineReady;
 
         if (currentSection === "models") renderModels();
@@ -446,6 +452,7 @@
     function onServerStarting(modelName) {
         engineReady = false;
         engineLoading = true;
+        modelImporting = false;
         frameRoute = "";
         $("#stopEngineButton").disabled = true;
         if (modelName) selectedModel = modelName;
@@ -467,6 +474,7 @@
     function onServerReady(modelName) {
         engineReady = true;
         engineLoading = false;
+        modelImporting = false;
         nativeReady = true;
         $("#stopEngineButton").disabled = false;
         if (modelName) selectedModel = modelName;
@@ -486,6 +494,7 @@
     function onServerStopped() {
         engineReady = false;
         engineLoading = false;
+        modelImporting = false;
         frameRoute = "";
         $("#stopEngineButton").disabled = true;
         ui.frame.hidden = true;
@@ -510,8 +519,12 @@
     }
 
     function onModelLoading(message) {
+        const detail = message || "Preparing model…";
+        modelImporting = detail.startsWith("Importing GGUF");
+        if (detail.startsWith("Starting ")) engineLoading = true;
         setBadge("Preparing model", "loading");
-        ui.modelsStatus.textContent = message || "Preparing model…";
+        updateDrawerModel();
+        ui.modelsStatus.textContent = detail;
         if (currentSection === "chat") {
             ui.chatWelcome.hidden = false;
             ui.welcomeMessage.textContent = message || "Preparing the selected GGUF model…";
@@ -519,6 +532,8 @@
     }
 
     function onModelCopyProgress(percent) {
+        modelImporting = true;
+        updateDrawerModel();
         const amount = Math.max(0, Math.min(100, Number(percent) || 0));
         setBadge("Importing " + amount + "%", "loading");
         ui.modelsStatus.textContent = "Copying model to private storage: " + amount + "%";
@@ -530,6 +545,7 @@
 
     function onError(message, modelError) {
         engineLoading = false;
+        modelImporting = false;
         const status = parseNativeJson("getEngineStatus", {});
         engineReady = Boolean(status.serverActive);
         if (status.model !== undefined) selectedModel = status.model || "";
