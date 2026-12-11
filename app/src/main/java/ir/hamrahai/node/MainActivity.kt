@@ -180,6 +180,7 @@ class MainActivity : Activity() {
                 } catch (error: Throwable) {
                     Log.e(TAG, "Model removal failed", error)
                     showShellError(error.message ?: "Model removal failed.")
+                    refreshShell()
                 }
             }
             return "Model removal queued."
