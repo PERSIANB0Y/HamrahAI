@@ -269,9 +269,10 @@
         },
 
         onGenerationError(message) {
+            const unfinished = state.assistantContent;
             finishGeneration();
-            if (state.assistantContent && !state.assistantContent.textContent) {
-                state.assistantContent.closest(".chat-message")?.remove();
+            if (unfinished && !unfinished.textContent) {
+                unfinished.closest(".chat-message")?.remove();
             }
             state.assistantContent = null;
             addMessage("error", message);
