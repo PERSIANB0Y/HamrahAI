@@ -87,16 +87,17 @@
 
     function setMenu(open) {
         const desktop = window.matchMedia("(min-width: 769px)").matches;
-        const chatMode = currentSection === "chat";
-        menuOpen = desktop && !chatMode ? true : Boolean(open);
-        document.body.classList.toggle("chat-mode", chatMode);
+        const upstreamMode = currentSection === "chat" ||
+            (currentSection === "settings" && settingsTab === "ui" && engineReady);
+        menuOpen = desktop && !upstreamMode ? true : Boolean(open);
+        document.body.classList.toggle("upstream-mode", upstreamMode);
         ui.drawer.classList.toggle("is-open", menuOpen);
         ui.drawer.setAttribute("aria-hidden", String(!menuOpen));
         ui.drawer.inert = !menuOpen;
-        ui.menu.hidden = desktop && !chatMode;
+        ui.menu.hidden = desktop && !upstreamMode;
         ui.menu.setAttribute("aria-expanded", String(menuOpen));
         ui.menu.setAttribute("aria-label", menuOpen ? "Close Hamrah menu" : "Open Hamrah menu");
-        ui.backdrop.hidden = (desktop && !chatMode) || !menuOpen;
+        ui.backdrop.hidden = (desktop && !upstreamMode) || !menuOpen;
     }
 
     function toast(message) {
@@ -262,6 +263,7 @@
     }
 
     function renderSettingsTab() {
+        setMenu(false);
         const isEngine = settingsTab === "engine";
         $("#engineTab").setAttribute("aria-selected", String(isEngine));
         $("#uiTab").setAttribute("aria-selected", String(!isEngine));
