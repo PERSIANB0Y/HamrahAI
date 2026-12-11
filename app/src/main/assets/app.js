@@ -87,14 +87,16 @@
 
     function setMenu(open) {
         const desktop = window.matchMedia("(min-width: 769px)").matches;
-        menuOpen = desktop || Boolean(open);
+        const chatMode = currentSection === "chat";
+        menuOpen = desktop && !chatMode ? true : Boolean(open);
+        document.body.classList.toggle("chat-mode", chatMode);
         ui.drawer.classList.toggle("is-open", menuOpen);
         ui.drawer.setAttribute("aria-hidden", String(!menuOpen));
         ui.drawer.inert = !menuOpen;
-        ui.menu.hidden = desktop;
+        ui.menu.hidden = desktop && !chatMode;
         ui.menu.setAttribute("aria-expanded", String(menuOpen));
         ui.menu.setAttribute("aria-label", menuOpen ? "Close Hamrah menu" : "Open Hamrah menu");
-        ui.backdrop.hidden = desktop || !menuOpen;
+        ui.backdrop.hidden = (desktop && !chatMode) || !menuOpen;
     }
 
     function toast(message) {
@@ -214,6 +216,7 @@
     }
 
     function renderCurrentSection() {
+        setMenu(false);
         const sections = {
             models: ui.modelsScreen,
             network: $("#networkScreen"),
