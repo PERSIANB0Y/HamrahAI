@@ -41,6 +41,7 @@
     let settingsTab = "engine";
     let nativeReady = false;
     let engineReady = false;
+    let engineLoading = false;
     let selectedModel = "";
     let frameRoute = "";
     let toastTimer = 0;
@@ -129,7 +130,7 @@
     }
 
     function updateWelcomeActions() {
-        ui.welcomeStart.hidden = engineReady || !selectedModel;
+        ui.welcomeStart.hidden = engineReady || engineLoading || !selectedModel;
         ui.welcomeStart.disabled = false;
     }
 
@@ -389,6 +390,7 @@
         const status = parseNativeJson("getEngineStatus", {});
         nativeReady = Boolean(status.nativeReady);
         engineReady = Boolean(status.serverActive);
+        engineLoading = false;
         selectedModel = status.model || "";
 
         if (engineReady) {
@@ -437,6 +439,7 @@
 
     function onServerStarting(modelName) {
         engineReady = false;
+        engineLoading = true;
         frameRoute = "";
         $("#stopEngineButton").disabled = true;
         if (modelName) selectedModel = modelName;
@@ -457,6 +460,7 @@
 
     function onServerReady(modelName) {
         engineReady = true;
+        engineLoading = false;
         nativeReady = true;
         $("#stopEngineButton").disabled = false;
         if (modelName) selectedModel = modelName;
@@ -475,6 +479,7 @@
 
     function onServerStopped() {
         engineReady = false;
+        engineLoading = false;
         frameRoute = "";
         $("#stopEngineButton").disabled = true;
         ui.frame.hidden = true;
@@ -518,6 +523,7 @@
     }
 
     function onError(message, modelError) {
+        engineLoading = false;
         const status = parseNativeJson("getEngineStatus", {});
         engineReady = Boolean(status.serverActive);
         if (status.model !== undefined) selectedModel = status.model || "";
