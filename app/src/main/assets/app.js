@@ -25,6 +25,7 @@
         drawerStatus: $("#drawerEngineStatus"),
         chatWelcome: $("#chatWelcome"),
         welcomeMessage: $("#welcomeMessage"),
+        welcomeStart: $("#welcomeStartButton"),
         frame: $("#llamaFrame"),
         modelsScreen: $("#modelsScreen"),
         modelsList: $("#modelsList"),
@@ -127,7 +128,31 @@
         return Array.isArray(models) ? models : [];
     }
 
+    function updateWelcomeActions() {
+        ui.welcomeStart.hidden = engineReady || !selectedModel;
+        ui.welcomeStart.disabled = false;
+    }
+
+    function startSelectedModel() {
+        const bridge = api();
+        if (!selectedModel) {
+            navigate("models");
+            return;
+        }
+        if (!bridge || typeof bridge.loadModel !== "function") {
+            toast("The native model loader is unavailable.");
+            return;
+        }
+        ui.welcomeStart.disabled = true;
+        const result = bridge.loadModel(selectedModel);
+        toast(result || "Starting the selected model.");
+        if (String(result || "").startsWith("Invalid")) {
+            ui.welcomeStart.disabled = false;
+        }
+    }
+
     function updateDrawerModel() {
+        updateWelcomeActions();
         ui.drawerModel.textContent = selectedModel || "No model loaded";
         if (!selectedModel) {
             ui.drawerStatus.textContent = nativeReady ? "Import a GGUF to begin" : "Native engine unavailable";
@@ -538,6 +563,7 @@
         });
 
         $("#welcomeModelsButton").addEventListener("click", () => navigate("models"));
+        ui.welcomeStart.addEventListener("click", startSelectedModel);
         $("#engineTab").addEventListener("click", () => setSettingsTab("engine"));
         $("#uiTab").addEventListener("click", () => setSettingsTab("ui"));
         $("#openUiSettingsButton").addEventListener("click", () => {
