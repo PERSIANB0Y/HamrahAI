@@ -19,7 +19,7 @@ REQUIRED_SECTIONS = {"chat", "models", "network", "wallet", "settings"}
 REQUIRED_IDS = {
     "menuToggle", "appDrawer", "drawerClose", "drawerBackdrop",
     "serverBadge", "topImportButton", "drawerModelName", "drawerEngineStatus",
-    "chatWelcome", "welcomeImportButton", "welcomeModelsButton", "llamaFrame",
+    "chatWelcome", "welcomeImportButton", "welcomeStartButton", "welcomeModelsButton", "llamaFrame",
     "modelsScreen", "modelsList", "modelsEmpty", "modelsStatus",
     "networkScreen", "walletScreen", "settingsScreen", "engineSettingsPane",
     "uiSettingsPane", "engineTab", "uiTab", "openUiSettingsButton",
