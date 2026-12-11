@@ -3,6 +3,8 @@ name: Build Hamrah AI APK
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source and submodules
+      - name: Checkout source and llama.cpp submodule
         uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -23,6 +25,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Set up Node for upstream Llama Chat assets
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/src/main/cpp/llama.cpp/ui/apps/chat/package-lock.json
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -43,12 +52,12 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Build APK
-        run: gradle --no-daemon assembleDebug
+      - name: Build optimized Android APK
+        run: gradle --no-daemon clean assembleRelease
 
-      - name: Upload APK
+      - name: Upload optimized APK
         uses: actions/upload-artifact@v4
         with:
-          name: HamrahAI-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: HamrahAI-release
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
