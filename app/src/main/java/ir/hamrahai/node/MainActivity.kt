@@ -331,8 +331,9 @@ class MainActivity : Activity() {
                 val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
                 val modelDestination = File(modelDirectory, safeName)
                 val backupFile = File(modelDirectory, "$safeName.backup")
+                val partialFile = File(modelDirectory, "$safeName.partial")
                 destination = modelDestination
-                partial = File(modelDirectory, "$safeName.partial")
+                partial = partialFile
 
                 val expectedSize = querySize(uri)
                 val available = StatFs(filesDir.absolutePath).availableBytes
@@ -346,7 +347,7 @@ class MainActivity : Activity() {
                 var copied = 0L
                 var lastPercent = -1
                 input.use { source ->
-                    FileOutputStream(partial).use { output ->
+                    FileOutputStream(partialFile).use { output ->
                         val buffer = ByteArray(1024 * 1024)
                         while (true) {
                             val count = source.read(buffer)
@@ -375,8 +376,14 @@ class MainActivity : Activity() {
                 stopServerQuietly()
 
                 // Preserve the previous model until the new copy has been renamed into place.
-                if (backupFile.exists() && !backupFile.delete()) {
-                    throw IOException("Could not clean up the previous model backup.")
+                if (backupFile.exists()) {
+                    if (!modelDestination.exists()) {
+                        if (!backupFile.renameTo(modelDestination)) {
+                            throw IOException("Could not recover the previous model backup.")
+                        }
+                    } else if (!backupFile.delete()) {
+                        throw IOException("Could not clean up the previous model backup.")
+                    }
                 }
                 if (modelDestination.exists()) {
                     if (!modelDestination.renameTo(backupFile)) {
@@ -384,7 +391,7 @@ class MainActivity : Activity() {
                     }
                     backup = backupFile
                 }
-                if (!partial.renameTo(modelDestination)) {
+                if (!partialFile.renameTo(modelDestination)) {
                     throw IOException("Could not finish importing " + modelDestination.name)
                 }
 
