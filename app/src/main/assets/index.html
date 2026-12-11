@@ -1,65 +1,91 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" class="dark">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#111315">
-    <title>HamrahAI · Local llama.cpp</title>
-    <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0d0d0d">
+<title>HamrahAI</title>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <main class="boot-shell">
-        <header class="boot-header">
-            <a class="wordmark" href="#" aria-label="HamrahAI home">
-                <span class="wordmark-mark">ll</span>
-                <span>HamrahAI</span>
-            </a>
-            <span class="server-state" id="serverState"><i></i><span>Engine stopped</span></span>
-        </header>
+<div class="app-shell">
+<header class="app-topbar">
+<button id="menuToggle" class="icon-button menu-toggle" type="button" aria-label="Open Hamrah menu" aria-expanded="false" aria-controls="appDrawer">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+</button>
+<div class="brand-lockup"><span class="brand-mark" aria-hidden="true">ll</span><span class="brand-title">HamrahAI</span><span class="brand-divider"></span><span class="brand-caption">LLAMA.CPP</span></div>
+<div class="topbar-spacer"></div>
+<div id="serverBadge" class="server-badge" data-state="idle" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Engine stopped</span></div>
+<button id="topImportButton" class="top-action" type="button">Import model</button>
+</header>
 
-        <section class="boot-content" aria-labelledby="welcomeTitle">
-            <p class="eyebrow">ON-DEVICE INFERENCE · LLAMA.CPP</p>
-            <h1 id="welcomeTitle">Your models.<br>Running locally.</h1>
-            <p class="intro">Choose a GGUF model to start the embedded llama-server. Chat is served by llama.cpp's own Llama Chat interface.</p>
+<div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+<aside id="appDrawer" class="app-drawer" aria-label="HamrahAI navigation" aria-hidden="true" inert>
+<div class="drawer-heading"><span class="drawer-section-label">WORKSPACE</span><button id="drawerClose" class="icon-button drawer-close" type="button" aria-label="Close menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div>
+<nav class="section-nav" aria-label="App sections">
+<button class="nav-link" type="button" data-section="chat" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-5.5A7.5 7.5 0 1 1 20 11.5Z"/></svg><span>Chat</span><small>Conversations</small></button>
+<button class="nav-link" type="button" data-section="models"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.5 7.7 7.5 4.4 7.5-4.4M12 12.1V21"/></svg><span>Model Manager</span><small>Local GGUF library</small></button>
+<button class="nav-link" type="button" data-section="network"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.3 10.8 16M15.8 7.3 13.2 16M8.5 6h7"/></svg><span>Network Jobs</span><small>Distributed work</small></button>
+<button class="nav-link" type="button" data-section="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h15a2 2 0 0 1 2 2V19H5a2 2 0 0 1-2-2V6.5Z"/><path d="M3 8V5a2 2 0 0 1 2-2h13M16 13h5"/><circle cx="16" cy="13" r=".7"/></svg><span>Wallet</span><small>Tokens and pricing</small></button>
+<div class="nav-separator"></div>
+<button class="nav-link" type="button" data-section="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg><span>Settings</span><small>Engine and interface</small></button>
+</nav>
+<div class="drawer-footer"><div class="drawer-engine-label">LOCAL ENGINE</div><div id="drawerModelName" class="drawer-model-name">No model loaded</div><div id="drawerEngineStatus" class="drawer-engine-status">Waiting for a GGUF model</div></div>
+</aside>
 
-            <div class="model-choice">
-                <div class="model-symbol" aria-hidden="true">⌁</div>
-                <div class="model-copy">
-                    <strong id="modelTitle">No model selected</strong>
-                    <span id="modelSubtitle">Import a single-file GGUF to get started.</span>
-                </div>
-                <span class="model-state" id="modelState">No model</span>
-            </div>
+<main id="workspace" class="workspace">
+<section id="chatWelcome" class="chat-welcome" aria-labelledby="welcomeTitle">
+<div class="welcome-content"><p class="eyebrow">LOCAL INFERENCE · LLAMA.CPP</p><h1 id="welcomeTitle">Ready when you are.</h1>
+<p id="welcomeMessage" class="welcome-copy">Import a GGUF model to start the embedded llama-server. Chat will open in the original Llama Chat interface.</p>
+<button id="welcomeImportButton" class="primary-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4"/></svg>Import GGUF model</button>
+<button id="welcomeModelsButton" class="secondary-button" type="button">Open Model Manager</button>
+<div class="welcome-server-note"><span class="status-pip"></span>Server binds to <code>127.0.0.1:8080</code> only</div></div></section>
 
-            <button type="button" class="primary-button" id="chooseModelButton">
-                <span>＋</span> Import GGUF model
-            </button>
+<iframe id="llamaFrame" class="llama-frame" title="llama.cpp Llama Chat" allow="clipboard-read; clipboard-write" referrerpolicy="no-referrer" hidden></iframe>
 
-            <div class="progress-block" id="progressBlock" hidden>
-                <div class="progress-heading"><span id="progressLabel">Preparing model</span><span id="progressPercent">0%</span></div>
-                <div class="progress-track"><div id="progressBar"></div></div>
-            </div>
+<section id="modelsScreen" class="app-screen" hidden>
+<header class="screen-header"><div><p class="eyebrow">LOCAL STORAGE</p><h1>Model Manager</h1><p class="screen-subtitle">Import and manage the GGUF models stored on this device.</p></div>
+<button id="modelsImportButton" class="primary-button compact-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4"/></svg>Import GGUF</button></header>
+<div id="modelsStatus" class="inline-status" role="status" aria-live="polite"></div><div id="modelsList" class="model-list"></div>
+<div id="modelsEmpty" class="empty-note" hidden><strong>No GGUF models yet</strong>Import a single-file <code>.gguf</code> model. The app copies it into private storage before loading it with llama-server.</div>
+</section>
 
-            <p class="status-message" id="statusMessage" role="status">Server listens only on 127.0.0.1:8080. No LAN listener is opened.</p>
+<section id="networkScreen" class="app-screen" hidden>
+<header class="screen-header"><div><p class="eyebrow">DISTRIBUTED INFERENCE</p><h1>Network Jobs</h1><p class="screen-subtitle">Jobs assigned to this device by a network coordinator.</p></div><span class="state-chip state-muted">Not connected</span></header>
+<div class="service-panel"><div class="service-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.3 10.8 16M15.8 7.3 13.2 16M8.5 6h7"/></svg></div>
+<h2>No network coordinator configured</h2><p>This page is ready for the job queue, but the repository does not yet contain a coordinator connection, device registration or distributed scheduler. No jobs will be shown as active until that service exists.</p></div>
+</section>
 
-            <div class="engine-command">
-                <div class="command-heading">
-                    <span>ENGINE PROFILE</span>
-                    <span>LLAMA-SERVER</span>
-                </div>
-                <code>--ctx-size 8192</code>
-                <code>--n-predict 6000</code>
-                <code>--temp 0.75 --top-p 0.9</code>
-                <code>--repeat-penalty 1.1</code>
-                <p>These are the initial settings. Change them under Settings → Engine Settings.</p>
-            </div>
-        </section>
+<section id="walletScreen" class="app-screen" hidden>
+<header class="screen-header"><div><p class="eyebrow">ACCOUNT</p><h1>Wallet</h1><p class="screen-subtitle">Token balance, transactions and unit pricing.</p></div><span class="state-chip state-muted">Not connected</span></header>
+<div class="wallet-grid"><article class="wallet-card"><span>Token balance</span><strong>Not connected</strong></article><article class="wallet-card"><span>Token price</span><strong>Not configured</strong></article><article class="wallet-card"><span>Verified rewards</span><strong>—</strong></article><article class="wallet-card"><span>Transactions</span><strong>—</strong></article></div>
+<div class="service-panel wallet-note"><h2>Wallet service is not connected</h2><p>A real balance and price require a defined token, an authenticated ledger and a trusted price source. This UI will not invent balances or prices.</p></div>
+</section>
 
-        <footer class="boot-footer">
-            <span>Embedded llama.cpp · ARM64</span>
-            <span>Offline after model import</span>
-        </footer>
-    </main>
-    <script src="app.js"></script>
+<section id="settingsScreen" class="app-screen settings-screen" hidden>
+<header class="screen-header settings-screen-header"><div><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p class="screen-subtitle">Configure inference and the Llama Chat interface.</p></div></header>
+<div class="settings-tabs" role="tablist" aria-label="Settings categories">
+<button id="engineTab" type="button" role="tab" aria-selected="true" aria-controls="engineSettingsPane" data-settings-tab="engine">Engine Settings</button>
+<button id="uiTab" type="button" role="tab" aria-selected="false" aria-controls="uiSettingsPane" data-settings-tab="ui">UI Settings</button></div>
+<section id="engineSettingsPane" class="settings-pane" role="tabpanel" aria-labelledby="engineTab">
+<div class="settings-intro"><h2>llama-server parameters</h2><p>These values are passed to the embedded llama-server when it starts. Changes restart the server if a model is currently loaded.</p></div>
+<div class="settings-grid">
+<label class="setting-field"><span>Context size</span><input id="settingContextSize" type="number" min="512" max="32768" step="512" inputmode="numeric"><small>Maximum context window</small></label>
+<label class="setting-field"><span>Maximum output tokens</span><input id="settingPredictTokens" type="number" min="1" max="8192" step="1" inputmode="numeric"><small>Per response generation limit</small></label>
+<label class="setting-field"><span>Generation threads</span><input id="settingThreads" type="number" min="1" max="16" step="1" inputmode="numeric"><small>CPU threads for generation</small></label>
+<label class="setting-field"><span>Prompt evaluation threads</span><input id="settingThreadsBatch" type="number" min="1" max="16" step="1" inputmode="numeric"><small>CPU threads for prompt processing</small></label>
+<label class="setting-field"><span>Temperature</span><input id="settingTemperature" type="number" min="0" max="2" step="0.01" inputmode="decimal"><small>Sampling randomness</small></label>
+<label class="setting-field"><span>Top-p</span><input id="settingTopP" type="number" min="0.01" max="1" step="0.01" inputmode="decimal"><small>Nucleus sampling</small></label>
+<label class="setting-field"><span>Repeat penalty</span><input id="settingRepeatPenalty" type="number" min="1" max="2" step="0.01" inputmode="decimal"><small>Penalty for repeated tokens</small></label></div>
+<div class="settings-actions"><button id="saveEngineButton" class="primary-button" type="button">Save and restart server</button><button id="stopEngineButton" class="secondary-button" type="button">Stop engine</button><button id="resetEngineButton" class="text-button" type="button">Restore defaults</button></div>
+<p id="engineSettingsNote" class="settings-note">Default profile: context 8192, output 6000, temperature 0.75, top-p 0.9 and repeat penalty 1.1.</p></section>
+<section id="uiSettingsPane" class="settings-pane ui-settings-pane" role="tabpanel" aria-labelledby="uiTab" hidden>
+<div class="ui-settings-loading" id="uiSettingsLoading"><p>UI Settings are provided by the original Llama Chat application.</p><button id="openUiSettingsButton" class="secondary-button" type="button">Open Llama Chat UI Settings</button></div>
+</section>
+</section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</div>
+<script src="app.js"></script>
 </body>
 </html>
