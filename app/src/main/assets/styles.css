@@ -17,3 +17,49 @@ body{min-height:100dvh}button,textarea{font:inherit}button{cursor:pointer}button
 @keyframes rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:480px){.topbar{gap:9px;padding-right:12px;padding-left:12px}.engine-state{font-size:10px}.button{padding:7px 10px}.main{padding-right:13px;padding-left:13px}.message-body{font-size:12px}.welcome-copy{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+
+/* English-first, left-to-right, high-legibility interface */
+html,body{direction:ltr;text-align:left}
+body,.app{font-family:Inter,"SF Pro Display","Segoe UI",Roboto,Arial,sans-serif;font-weight:550;letter-spacing:-.012em}
+.topbar{direction:ltr}
+.menu-btn{order:-1;margin:0 2px 0 0;flex-shrink:0}
+.brand{direction:ltr}
+.engine-state{margin-left:auto;margin-right:0}
+.main{direction:ltr}
+.conversation,.messages,.message,.message-body,.message-label{direction:ltr;text-align:left}
+.message.user{justify-content:flex-end}
+.message.assistant{justify-content:flex-start}
+.message.assistant .message-body{padding-left:0;padding-right:16px}
+.composer,.model-line{direction:ltr}
+textarea{direction:ltr;text-align:left}
+.drawer{left:0;right:auto;border-left:0;border-right:1px solid #303030;transform:translateX(-100%);text-align:left}
+.drawer-backdrop.open .drawer{transform:translateX(0)}
+.drawer-head,.drawer-sub,.drawer nav,.drawer-foot{direction:ltr;text-align:left}
+.nav-item{direction:ltr;text-align:left;font-weight:650}
+.detail-row{direction:ltr;text-align:left}
+.detail-row b{text-align:right}
+.model-toolbar{direction:ltr}
+.model-row{direction:ltr}
+.panel-heading{direction:ltr}
+.panel-heading h2{font-weight:800;letter-spacing:-.045em}
+.welcome h1{font-weight:800;letter-spacing:-.05em}
+.brand strong{font-weight:800}
+.button{font-weight:750;letter-spacing:0}
+.message-body{font-size:14px;line-height:1.75;font-weight:550}
+.message-label{font-weight:750;letter-spacing:.08em}
+.card-title{font-size:14px;font-weight:800}
+.metric strong{font-weight:800}
+.detail-row{font-size:12px}
+.detail-row b{font-weight:700}
+.field{font-size:11px;font-weight:700}
+.field input{font-weight:650}
+.model-meta b{font-weight:750}
+.model-meta small,.card-sub,.empty-state{font-size:11px}
+.drawer-sub{font-size:12px}
+.drawer-head{font-weight:800}
+.composer textarea{font-weight:550;font-size:14px}
+.composer textarea::placeholder{font-weight:500}
+.footnote{font-weight:550}
+.message-stats{direction:ltr;text-align:left;font-weight:650}
+@media(max-width:480px){.message-body{font-size:13px}.welcome h1{font-weight:800}}
