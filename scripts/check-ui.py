@@ -14,6 +14,8 @@ for selector in re.findall(r"""\$\(\s*['"]([A-Za-z][A-Za-z0-9_-]*)['"]\s*\)""",j
     assert selector in ids,f"JS selector missing from HTML: {selector}"
 assert html.count('class="page ')==4,"Expected four pages"
 assert html.count('data-tab=')==4,"Expected four tabs"
+assert 'aria-expanded="false"' in html, "Navigation dock should start minimized"
+assert "is-collapsed" in js and "aria-expanded" in js, "Navigation dock must support expand/collapse"
 assert "<iframe" not in html.lower(),"Chat must use the native bridge"
 for method in ["pickModel","getModelCatalog","getEngineSettings","getEngineStatus","loadModel","deleteModel","restartEngine","sendMessage","stopServer"]:
     assert f"'{method}'" in js or f'"{method}"' in js,f"Missing native call: {method}"
@@ -23,4 +25,9 @@ assert "/v1/chat/completions" in kotlin and "fun sendMessage" in kotlin and "fun
 assert "LLAMA_BUILD_UI OFF" in cmake
 assert "127.0.0.1" in kotlin and '"--model"' in kotlin
 assert "touchstart" in js and "touchmove" in js and "touchend" in js
+css=(root/"app/src/main/assets/styles.css").read_text()
+assert ".tab-dock.is-collapsed" in css, "Minimized dock styling is missing"
+composer=css.split(".composer{",1)[1].split("}",1)[0]
+assert "box-shadow:none" in composer, "Composer shadow must stay disabled"
+assert "calc(96px + env(safe-area-inset-bottom, 0px))" in css, "Chat content should reserve less space for the bottom dock"
 print("HamrahAI four-tab UI smoke checks passed.")

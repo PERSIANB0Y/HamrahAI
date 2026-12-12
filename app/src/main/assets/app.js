@@ -8,6 +8,17 @@ const pagesEl=$('pages'),viewport=$('viewport'),dock=$('tabDock'),indicator=$('t
 document.querySelector('.app').addEventListener('contextmenu',e=>e.preventDefault());
 
 const tabs=[...document.querySelectorAll('.tab')];
+dock.classList.add('is-collapsed');
+dock.setAttribute('aria-expanded','false');
+dock.addEventListener('click',e=>{
+  if(dock.classList.contains('is-collapsed')){
+    dock.classList.remove('is-collapsed');
+    dock.setAttribute('aria-expanded','true');
+  }else if(e.target===dock){
+    dock.classList.add('is-collapsed');
+    dock.setAttribute('aria-expanded','false');
+  }
+});
 const pageEls=[...document.querySelectorAll('.page')];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const reducedMotion=()=>document.body.classList.contains('reduce-motion')||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
