@@ -1,42 +1,107 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#111111">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#071a3a">
 <title>HamrahAI</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="app">
-<header class="topbar">
-  <div class="brand"><span class="brand-mark">H</span><div><strong>HamrahAI</strong><small>ON-DEVICE CHAT</small></div></div>
-  <div class="engine-state"><i id="statusDot"></i><span id="statusText">Engine stopped</span></div>
-  <button id="importButton" class="button button-light">Load GGUF</button>
-</header>
-<main class="main">
-  <section class="conversation" id="conversation" aria-live="polite">
-    <div class="welcome" id="welcome">
-      <div class="welcome-symbol">H</div>
-      <p class="overline">PRIVATE · LOCAL · OFFLINE</p>
-      <h1>Your model.<br>Just a conversation.</h1>
-      <p class="welcome-copy">Load a GGUF model from your device to start chatting. Inference runs locally with llama.cpp.</p>
-      <button id="welcomeImport" class="button button-light">Choose GGUF model</button>
-      <p class="hint">The model is copied into HamrahAI's private storage before it starts.</p>
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">H</div><div><strong>HamrahAI</strong><small>YOUR PRIVATE AI</small></div></div>
+    <div class="connection" id="connectionState" data-state="idle"><i></i><span id="statusText">Engine stopped</span></div>
+    <button class="header-import" id="importButton" type="button" aria-label="Import a GGUF model">＋</button>
+  </header>
+
+  <main class="viewport" id="viewport" aria-label="HamrahAI sections">
+    <div class="pages" id="pages">
+      <section class="page chat-page" data-page="chat" aria-label="Chat">
+        <div class="page-head" id="chatWelcome">
+          <div><p class="eyebrow">YOUR ASSISTANT</p><h1>What can I help<br>you with?</h1><p class="subhead">Private AI, running directly on your device.</p></div>
+          <div class="head-icon">✦</div>
+        </div>
+        <div class="active-model" id="activeModelCard">
+          <div class="model-avatar">AI</div>
+          <div class="model-meta"><small>ACTIVE MODEL</small><strong id="activeModelName">No model loaded</strong></div>
+          <button class="text-action" id="stopButton" type="button" disabled>Stop</button>
+          <span class="chevron">›</span>
+        </div>
+        <div class="quick-prompts" id="quickPrompts">
+          <button class="quick-prompt" data-prompt="Explain this code in simple steps."><span class="quick-icon">⌘</span><span><b>Explain code</b><small>Make it easy to understand</small></span><span class="arrow">↗</span></button>
+          <button class="quick-prompt" data-prompt="Help me plan a new project."><span class="quick-icon">▦</span><span><b>Plan a project</b><small>Turn an idea into a plan</small></span><span class="arrow">↗</span></button>
+          <button class="quick-prompt" data-prompt="Review my code and look for bugs."><span class="quick-icon">⌕</span><span><b>Find bugs</b><small>Review and improve code</small></span><span class="arrow">↗</span></button>
+          <button class="quick-prompt" id="welcomeImport" type="button"><span class="quick-icon">＋</span><span><b>Load a model</b><small>Choose a GGUF from your device</small></span><span class="arrow">›</span></button>
+        </div>
+        <div class="conversation" id="conversation" aria-live="polite"><div id="messages"></div></div>
+        <div class="composer-wrap">
+          <form class="composer" id="composer">
+            <textarea id="prompt" rows="1" placeholder="Load a model to start chatting…" aria-label="Message" disabled></textarea>
+            <div class="composer-row"><span class="private-label">⌑ On-device · llama.cpp</span><button class="send" id="sendButton" type="submit" aria-label="Send message" disabled>↑</button></div>
+          </form>
+          <p class="hint">Enter to send · Shift + Enter for a new line</p>
+        </div>
+      </section>
+
+      <section class="page models-page" data-page="models" aria-label="Models">
+        <div class="page-head"><div><p class="eyebrow">MODEL LIBRARY</p><h1>Your models</h1><p class="subhead">Import and run GGUF models on this device.</p></div><div class="head-icon">◈</div></div>
+        <div class="section-title"><h2>Installed</h2><span id="modelTotal">0 models</span></div>
+        <div class="model-list" id="modelList"><div class="empty-state">Checking local model storage…</div></div>
+        <button class="big-action" id="importModel" type="button"><span class="action-plus">＋</span><span><b>Import a model</b><small>Add a GGUF model from your device</small></span><span class="arrow">›</span></button>
+        <div class="note-card"><span class="note-icon">i</span><p><b>Your models stay yours.</b><br>GGUF files are stored in HamrahAI's private app storage.</p></div>
+      </section>
+
+      <section class="page activity-page" data-page="activity" aria-label="Activity">
+        <div class="page-head"><div><p class="eyebrow">SYSTEM STATUS</p><h1>Activity</h1><p class="subhead">Live information from your local AI engine.</p></div><div class="head-icon">⌁</div></div>
+        <div class="status-card">
+          <div class="status-top"><span>Inference engine</span><span class="live-dot" id="engineBadge">STOPPED</span></div>
+          <div class="big-number" id="engineStatusValue">Stopped</div>
+          <div class="meter"><i id="engineMeter" style="width:0%"></i></div>
+          <p class="muted" id="engineStatusDetail">Load a GGUF model to start llama.cpp.</p>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card"><span>Current model</span><b id="activityModel">None</b></div>
+          <div class="stat-card"><span>Engine</span><b>llama.cpp</b></div>
+          <div class="stat-card"><span>Host</span><b id="activityHost">127.0.0.1</b></div>
+          <div class="stat-card"><span>Port</span><b id="activityPort">8080</b></div>
+        </div>
+        <div class="note-card"><span class="note-icon">i</span><p><b>On-device inference</b><br>Model execution and chat requests stay on this device. Generation speed is not currently exposed by the native bridge.</p></div>
+      </section>
+
+      <section class="page settings-page" data-page="settings" aria-label="Settings">
+        <div class="page-head"><div><p class="eyebrow">MAKE IT YOURS</p><h1>Settings</h1><p class="subhead">Appearance and llama.cpp runtime options.</p></div><div class="head-icon">⚙</div></div>
+        <div class="settings-group"><h2>Appearance</h2>
+          <label class="setting-row"><span><b>Dark appearance</b><small>Use a darker screen</small></span><input type="checkbox" id="darkToggle" checked><i class="switch-ui"></i></label>
+          <label class="setting-row"><span><b>Large text</b><small>Make everything easier to read</small></span><input type="checkbox" id="largeText"><i class="switch-ui"></i></label>
+          <label class="setting-row"><span><b>Reduce animations</b><small>Use fewer moving effects</small></span><input type="checkbox" id="reduceMotion"><i class="switch-ui"></i></label>
+        </div>
+        <div class="settings-group engine-settings">
+          <h2>Inference settings</h2>
+          <label class="engine-setting-row"><span>Context size</span><input id="contextSize" type="number" min="512" max="32768" step="512" value="8192"></label>
+          <label class="engine-setting-row"><span>Prediction tokens</span><input id="predictTokens" type="number" min="1" max="8192" step="256" value="6000"></label>
+          <label class="engine-setting-row"><span>CPU threads</span><input id="threads" type="number" min="1" max="16" value="4"></label>
+          <label class="engine-setting-row"><span>Batch threads</span><input id="threadsBatch" type="number" min="1" max="16" value="4"></label>
+          <label class="engine-setting-row"><span>Temperature</span><input id="temperature" type="number" min="0" max="2" step="0.05" value="0.75"></label>
+          <label class="engine-setting-row"><span>Top P</span><input id="topP" type="number" min="0.01" max="1" step="0.01" value="0.9"></label>
+          <label class="engine-setting-row"><span>Repeat penalty</span><input id="repeatPenalty" type="number" min="1" max="2" step="0.05" value="1.1"></label>
+          <button class="big-action settings-save" id="saveEngineSettings" type="button"><span class="action-plus">✓</span><span><b>Save engine settings</b><small>Applies now and restarts the active model</small></span><span class="arrow">›</span></button>
+        </div>
+        <div class="settings-group"><h2>About</h2><div class="about-row"><span>App</span><b>HamrahAI</b></div><div class="about-row"><span>Runtime</span><b>llama.cpp</b></div><div class="about-row"><span>Storage</span><b>Private app storage</b></div></div>
+        <button class="big-action" id="resetSettings" type="button"><span class="action-plus">↺</span><span><b>Reset appearance</b><small>Return to the default look</small></span><span class="arrow">›</span></button>
+      </section>
     </div>
-    <div id="messages" class="messages"></div>
-  </section>
-  <section class="composer-wrap">
-    <div class="model-line"><span id="modelName">No model loaded</span><button id="stopButton" class="text-button" disabled>Stop engine</button></div>
-    <form id="composer" class="composer">
-      <textarea id="prompt" rows="1" placeholder="Load a model to start chatting…" disabled></textarea>
-      <button id="sendButton" class="send-button" type="submit" disabled aria-label="Send message">↑</button>
-    </form>
-    <p class="footnote">Responses are generated on your device. Speed depends on your model and hardware.</p>
-  </section>
-</main>
-<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <nav class="tab-dock" id="tabDock" aria-label="Main navigation">
+    <div class="dock-glass"></div><div class="tab-indicator" id="tabIndicator"></div>
+    <button class="tab active" data-tab="chat" aria-current="page"><span class="tab-icon">▣</span><span>Chat</span></button>
+    <button class="tab" data-tab="models"><span class="tab-icon">◈</span><span>Models</span></button>
+    <button class="tab" data-tab="activity"><span class="tab-icon">⌁</span><span>Activity</span></button>
+    <button class="tab" data-tab="settings"><span class="tab-icon">⚙</span><span>Settings</span></button>
+  </nav>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
 </body>
 </html>

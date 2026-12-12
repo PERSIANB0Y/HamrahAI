@@ -25,10 +25,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Verify the single-screen chat and native API bridge
+      - name: Verify the four-tab UI and native API bridge
         run: |
           node --check app/src/main/assets/app.js
           python3 scripts/check-chat.py
+          python3 scripts/check-ui.py
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -51,6 +52,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HamrahAI-chat-release
+          name: HamrahAI-release
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
