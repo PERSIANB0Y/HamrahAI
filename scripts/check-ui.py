@@ -6,11 +6,11 @@ html=(root/"app/src/main/assets/index.html").read_text()
 js=(root/"app/src/main/assets/app.js").read_text()
 kotlin=(root/"app/src/main/java/ir/hamrahai/node/MainActivity.kt").read_text()
 cmake=(root/"app/src/main/cpp/CMakeLists.txt").read_text()
-ids=re.findall(r'\\bid="([^"]+)"',html)
+ids=re.findall(r'\bid="([^"]+)"',html)
 assert len(ids)==len(set(ids)),"Duplicate HTML IDs"
 for required in ["importButton","welcomeImport","conversation","messages","composer","prompt","sendButton","stopButton","statusText","pages","viewport","tabDock","modelList","engineBadge","saveEngineSettings"]:
     assert required in ids,f"Missing HTML element: {required}"
-for selector in re.findall(r"""\\$\\(\\s*['"]([A-Za-z][A-Za-z0-9_-]*)['"]\\s*\\)""",js):
+for selector in re.findall(r"""\$\(\s*['"]([A-Za-z][A-Za-z0-9_-]*)['"]\s*\)""",js):
     assert selector in ids,f"JS selector missing from HTML: {selector}"
 assert html.count('class="page ')==4,"Expected four pages"
 assert html.count('data-tab=')==4,"Expected four tabs"
