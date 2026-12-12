@@ -316,3 +316,35 @@ body.light .header-import{background:#e5f1ff;border-color:#c8dcf5;color:#2869b2}
 .settings-save{margin-top:15px;min-height:70px}
 button:disabled{opacity:.48;cursor:default}
 @media(max-width:390px){.topbar{padding-left:14px;padding-right:14px}.brand strong{font-size:16px}.brand small{font-size:8px}.connection{font-size:11px}.header-import{width:34px;height:34px}.engine-setting-row{font-size:12px}.engine-setting-row input{width:100px}}
+
+
+/* iPhone-style minimized dock: tap the current item to reveal all tabs. */
+.tab-dock.is-collapsed{
+  left:50%;
+  right:auto;
+  width:118px;
+  height:58px;
+  bottom:calc(10px + env(safe-area-inset-bottom, 0px));
+  transform:translateX(-50%) translateZ(0);
+  translate:0 0;
+  border-radius:22px;
+  transition:width .34s cubic-bezier(.2,.8,.2,1),height .34s cubic-bezier(.2,.8,.2,1),border-radius .34s ease;
+}
+.tab-dock.is-collapsed .tab:not(.active){display:none}
+.tab-dock.is-collapsed .tab.active{
+  grid-column:1/-1;
+  flex-direction:row;
+  gap:9px;
+  height:100%;
+  font-size:12px;
+}
+.tab-dock.is-collapsed .tab-icon{font-size:21px;line-height:1}
+.tab-dock.is-collapsed .tab-indicator{
+  width:calc(100% - 10px);
+  transform:translate3d(0,0,0)!important;
+  border-radius:16px;
+}
+.tab-dock:not(.is-collapsed){transition:width .34s cubic-bezier(.2,.8,.2,1),height .34s cubic-bezier(.2,.8,.2,1),border-radius .34s ease}
+@media(prefers-reduced-motion:reduce){
+  .tab-dock,.tab-dock.is-collapsed{transition:none}
+}
