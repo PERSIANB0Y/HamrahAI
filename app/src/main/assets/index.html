@@ -1,212 +1,42 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<!doctype html>
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#080d19">
-    <title>همراه AI</title>
-    <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#111111">
+<title>HamrahAI</title>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-
-<div class="app-shell">
-
-    <header class="topbar">
-        <div class="brand">
-            <div class="brand-logo">AI</div>
-            <div>
-                <h1>همراه AI</h1>
-                <p>هوش مصنوعی، همیشه همراه تو</p>
-            </div>
-        </div>
-        <button class="profile-button" data-page="profile" aria-label="پروفایل">◉</button>
-    </header>
-
-    <main id="app-content">
-
-        <section class="page active" id="home">
-            <div class="hero-card">
-                <div class="eyebrow"><span class="live-dot"></span> شبکه همراه AI</div>
-                <h2>قدرت هوش مصنوعی،<br>در دستان تو</h2>
-                <p>دستگاهت را به بخشی از آینده هوش مصنوعی تبدیل کن.</p>
-                <div class="node-status">
-                    <span class="status-indicator"></span>
-                    گره دستگاه هنوز فعال نشده است
-                </div>
-            </div>
-
-            <div class="section-heading">
-                <h2>شروع کار</h2>
-                <span>انتخاب کن</span>
-            </div>
-
-            <button class="action-card" data-page="local">
-                <span class="action-icon cyan">✦</span>
-                <span class="action-copy">
-                    <strong>هوش مصنوعی محلی</strong>
-                    <small>اجرای مدل هوش مصنوعی روی گوشی، حتی بدون اینترنت</small>
-                    <em id="homeModelStatus">موتور در انتظار بارگذاری مدل</em>
-                </span>
-                <span class="card-arrow">‹</span>
-            </button>
-
-            <button class="action-card" data-page="network">
-                <span class="action-icon purple">⌘</span>
-                <span class="action-copy">
-                    <strong>مشارکت در شبکه</strong>
-                    <small>کمکی به شبکه هوش مصنوعی با توان پردازشی دستگاه</small>
-                    <em>زیرساخت شبکه هنوز راه‌اندازی نشده</em>
-                </span>
-                <span class="card-arrow">‹</span>
-            </button>
-
-            <div class="section-heading">
-                <h2>وضعیت دستگاه</h2>
-                <span>نمای کلی</span>
-            </div>
-
-            <div class="status-grid">
-                <div class="metric-card">
-                    <small>وضعیت گره</small>
-                    <strong class="warning">متوقف</strong>
-                </div>
-                <div class="metric-card">
-                    <small>موتور محلی</small>
-                    <strong id="homeEngineStatus">آماده‌نشده</strong>
-                </div>
-                <div class="metric-card">
-                    <small>وظایف پردازشی</small>
-                    <strong>۰</strong>
-                </div>
-                <div class="metric-card">
-                    <small>پاداش تأییدشده</small>
-                    <strong>۰</strong>
-                </div>
-            </div>
-
-            <p class="footnote">اطلاعات عملکرد واقعی دستگاه پس از اتصال به سرویس مربوطه نمایش داده می‌شود.</p>
-        </section>
-
-        <section class="page" id="local">
-            <div class="page-heading">
-                <span class="eyebrow">LOCAL AI · LLAMA.CPP</span>
-                <h2>هوش مصنوعی محلی</h2>
-                <p>یک فایل مدل GGUF را انتخاب کن و مستقیماً روی گوشی اجرا کن.</p>
-            </div>
-
-            <div class="engine-panel">
-                <div class="engine-topline">
-                    <div class="engine-mark">✦</div>
-                    <div class="engine-copy">
-                        <strong id="modelTitle">هیچ مدلی بارگذاری نشده</strong>
-                        <small id="modelDetails">موتور llama.cpp آمادهٔ انتخاب مدل است.</small>
-                    </div>
-                    <span class="engine-state" id="engineState">آماده</span>
-                </div>
-
-                <button class="primary-button" id="chooseModelButton" type="button">انتخاب فایل مدل GGUF</button>
-                <div class="progress-wrap" id="modelProgressWrap" hidden>
-                    <div class="progress-track"><div id="modelProgressBar" class="progress-bar"></div></div>
-                    <small id="modelProgressText">در حال آماده‌سازی...</small>
-                </div>
-                <p class="storage-note">فایل مدل در فضای خصوصی برنامه کپی می‌شود. برای مدل‌های بزرگ، فضای خالی کافی و RAM مناسب لازم است. فعلاً مدل‌های تک‌فایلی GGUF پشتیبانی می‌شوند.</p>
-            </div>
-
-            <div class="chat-heading">
-                <div>
-                    <h3>گفت‌وگو با مدل</h3>
-                    <small>پردازش روی خود گوشی · بدون ارسال پیام به سرور</small>
-                </div>
-                <span class="local-dot"></span>
-            </div>
-
-            <div id="chatMessages" class="chat-messages" aria-live="polite">
-                <div class="chat-empty" id="chatEmpty">بعد از بارگذاری مدل، پیام را اینجا بنویس.</div>
-            </div>
-
-            <form id="chatForm" class="chat-form">
-                <textarea id="chatInput" rows="2" maxlength="6000" placeholder="پیام را بنویس..." aria-label="متن پیام"></textarea>
-                <div class="chat-actions">
-                    <small>حداکثر ۶۰۰۰ نویسه</small>
-                    <div class="chat-action-buttons">
-                        <button id="stopButton" class="stop-button" type="button" hidden>توقف</button>
-                        <button id="sendButton" class="send-button" type="submit" disabled>ارسال</button>
-                    </div>
-                </div>
-            </form>
-            <p class="footnote">نسخهٔ فعلی از پردازندهٔ CPU استفاده می‌کند. شتاب‌دهی GPU و API شبکه در مراحل بعدی اضافه می‌شوند.</p>
-        </section>
-
-        <section class="page" id="network">
-            <div class="page-heading">
-                <span class="eyebrow">DISTRIBUTED NETWORK</span>
-                <h2>شبکه همراه AI</h2>
-                <p>مشارکت در پردازش توزیع‌شده هوش مصنوعی.</p>
-            </div>
-            <div class="feature-panel">
-                <div class="big-icon purple">⌘</div>
-                <h3>اتصال شبکه برقرار نیست</h3>
-                <p>برای شروع، زیرساخت سرور، احراز هویت گره و سیستم تأیید وظایف لازم است.</p>
-                <span class="state-pill">گره متوقف است</span>
-            </div>
-        </section>
-
-        <section class="page" id="performance">
-            <div class="page-heading">
-                <span class="eyebrow">DEVICE MONITOR</span>
-                <h2>عملکرد دستگاه</h2>
-                <p>نمایش وضعیت منابع سخت‌افزاری گوشی.</p>
-            </div>
-            <div class="feature-panel">
-                <div class="big-icon cyan">▥</div>
-                <h3>داده‌های زنده هنوز متصل نیستند</h3>
-                <p>اطلاعات CPU، حافظه، دما و باتری را در مرحله بعد از Android دریافت می‌کنیم.</p>
-                <span class="state-pill">در انتظار اتصال به اندروید</span>
-            </div>
-        </section>
-
-        <section class="page" id="wallet">
-            <div class="page-heading">
-                <span class="eyebrow">REWARDS</span>
-                <h2>کیف پول</h2>
-                <p>مدیریت پاداش‌ها و تراکنش‌های تأییدشده.</p>
-            </div>
-            <div class="feature-panel">
-                <div class="big-icon purple">◈</div>
-                <h3>هنوز پاداشی ثبت نشده</h3>
-                <p>فقط پاداش‌های واقعی و تأییدشده شبکه در این قسمت نمایش داده می‌شوند.</p>
-                <span class="state-pill">موجودی: ۰</span>
-            </div>
-        </section>
-
-        <section class="page" id="profile">
-            <div class="page-heading">
-                <span class="eyebrow">ACCOUNT</span>
-                <h2>پروفایل</h2>
-                <p>تنظیمات و اطلاعات برنامه.</p>
-            </div>
-            <div class="feature-panel">
-                <div class="big-icon cyan">◉</div>
-                <h3>پروفایل دستگاه</h3>
-                <p>شناسه دستگاه و تنظیمات حسابد در نسخه‌های بعدی اضافه می‌شوند.</p>
-                <span class="state-pill">حساب متصل نیست</span>
-            </div>
-        </section>
-
-    </main>
-
-    <nav class="bottom-nav" aria-label="منوی اصلی">
-        <button class="nav-item active" data-page="home"><span>⌂</span><small>خانه</small></button>
-        <button class="nav-item" data-page="local"><span>✦</span><small>هوش محلی</small></button>
-        <button class="nav-item" data-page="network"><span>⌘</span><small>شبکه</small></button>
-        <button class="nav-item" data-page="performance"><span>▥</span><small>عملکرد</small></button>
-        <button class="nav-item" data-page="wallet"><span>◈</span><small>کیف پول</small></button>
-    </nav>
-
+<div class="app">
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">H</span><div><strong>HamrahAI</strong><small>ON-DEVICE CHAT</small></div></div>
+  <div class="engine-state"><i id="statusDot"></i><span id="statusText">Engine stopped</span></div>
+  <button id="importButton" class="button button-light">Load GGUF</button>
+</header>
+<main class="main">
+  <section class="conversation" id="conversation" aria-live="polite">
+    <div class="welcome" id="welcome">
+      <div class="welcome-symbol">H</div>
+      <p class="overline">PRIVATE · LOCAL · OFFLINE</p>
+      <h1>Your model.<br>Just a conversation.</h1>
+      <p class="welcome-copy">Load a GGUF model from your device to start chatting. Inference runs locally with llama.cpp.</p>
+      <button id="welcomeImport" class="button button-light">Choose GGUF model</button>
+      <p class="hint">The model is copied into HamrahAI's private storage before it starts.</p>
+    </div>
+    <div id="messages" class="messages"></div>
+  </section>
+  <section class="composer-wrap">
+    <div class="model-line"><span id="modelName">No model loaded</span><button id="stopButton" class="text-button" disabled>Stop engine</button></div>
+    <form id="composer" class="composer">
+      <textarea id="prompt" rows="1" placeholder="Load a model to start chatting…" disabled></textarea>
+      <button id="sendButton" class="send-button" type="submit" disabled aria-label="Send message">↑</button>
+    </form>
+    <p class="footnote">Responses are generated on your device. Speed depends on your model and hardware.</p>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </div>
-
 <script src="app.js"></script>
 </body>
 </html>
-
-</file>

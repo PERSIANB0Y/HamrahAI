@@ -1,50 +1,45 @@
-HAMRAH AI - FIRST LOCAL GGUF INFERENCE INTEGRATION
+HAMRAH AI — SINGLE-SCREEN LLAMA.CPP CHAT
 
-Targets the llama.cpp submodule commit:
+Pinned llama.cpp submodule:
 b03a763b5bb0d967ca55f371fc2e671c30615855
 
-WHAT THIS PATCH ADDS
-- Android Storage Access Framework picker for a single-file .gguf model.
-- Copies the selected model into the app's private files/models directory.
-- Loads the model with llama.cpp through JNI.
-- Runs CPU inference on arm64-v8a.
-- Uses the model's GGUF chat template when available.
-- Streams generated UTF-8 text pieces into the existing WebView UI.
-- Keeps a small in-memory conversation history while the process remains alive.
-- Stops generation through an atomic native cancellation flag.
+ARCHITECTURE
+- The Android ARM64 APK builds llama.cpp into libhamrahai-native.so.
+- The upstream llama-server implementation runs in-process on a native thread.
+- The app UI is a single local WebView page from app/src/main/assets. It does not load the llama-server root page and does not embed an iframe.
+- The app sends chat history to http://127.0.0.1:8080/v1/chat/completions through a native Android HTTP bridge and streams SSE tokens back into the WebView.
+- GGUF files are copied into filesDir/models using a temporary partial file and an atomic-style rename/backup flow.
+- The server binds to 127.0.0.1 only and is not exposed to the LAN.
 
-IMPORTANT LIMITATIONS
-- CPU-only for this first implementation. Vulkan/GPU offload is not enabled.
-- Single-file GGUF only. Split GGUF sets are not yet handled by the file picker.
-- Model import copies the model into app-private storage, so it temporarily needs enough free storage for that copy. Uninstalling the app removes this private copy.
-- Default context is 2048 tokens, maximum output is 256 tokens, and thread count is capped at 4.
-- This patch does not implement a LAN HTTP server, distributed job scheduling, accounts, or rewards.
-- Actual memory use depends on the model architecture, quantization, context, and Android device. Start with a small GGUF model suitable for the phone.
+MODEL SETTINGS
+Defaults passed to llama-server:
+  --host 127.0.0.1
+  --port 8080
+  --ctx-size 8192
+  --n-predict 6000
+  --temp 0.75
+  --top-p 0.9
+  --repeat-penalty 1.1
+  --threads <device setting>
+  --threads-batch <device setting>
 
-APPLY ON WINDOWS WITH GIT BASH
-1. Extract this patch archive into the existing repository folder:
-   D:/projects/HamrahAI
-   Allow it to overwrite the listed files.
+The defaults are intentionally conservative starting values, not a promise that every model fits every device. Context and model size determine RAM requirements. Vulkan is disabled; Arm CPU kernels including KleidiAI are enabled where supported.
 
-2. In Git Bash:
-   cd /d/projects/HamrahAI
-   git status
-   git add app/src/main/cpp/CMakeLists.txt \
-           app/src/main/cpp/native-lib.cpp \
-           app/src/main/java/ir/hamrahai/node/MainActivity.kt \
-           app/src/main/assets/index.html \
-           app/src/main/assets/app.js \
-           app/src/main/assets/styles.css
-   git commit -m "Add on-device GGUF inference and streaming chat"
-   git push origin main
+BUILD
+- Clone with submodules: git clone --recursive ...
+- Install Android SDK platform 35, NDK 27.2.12479018, CMake 3.22.1, JDK 17, and Gradle 8.11.1.
+- Build an optimized test APK: gradle --no-daemon clean assembleRelease
+- CI runs JavaScript syntax checks, structural chat/native-bridge checks, and the Android Release build.
 
-3. Wait for GitHub Actions. If the build fails, send the complete failed step log.
+INFERENCE FLOW
+1. The Android document picker selects a single-file .gguf.
+2. HamrahAI copies it to private app storage and verifies the copy completed.
+3. The app starts the embedded llama_server with the absolute private model path.
+4. Readiness is determined from the server health endpoint, not from its web UI root.
+5. The chat bridge posts OpenAI-compatible chat messages to /v1/chat/completions and forwards streamed content tokens to the local chat UI.
 
-4. Download the new HamrahAI-debug artifact and install it:
-   adb install -r app-debug.apk
-
-5. Open HamrahAI > Local AI > Choose GGUF model. Pick a small, single-file
-   GGUF model, wait for loading to finish, then send a test prompt.
-
-Do not remove or re-add the llama.cpp submodule. The patch assumes it remains at:
-app/src/main/cpp/llama.cpp
+LIMITATIONS
+- Only single-file GGUF import is implemented; split GGUF support is not included.
+- Vulkan/GPU offload is not enabled.
+- Actual load success, sustained generation speed, RAM use and thermal behavior must be tested on the target handset and chosen GGUF.
+- The CI release APK is signed with the standard debug key for testing. A production release requires a private signing key.
