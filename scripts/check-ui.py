@@ -14,6 +14,9 @@ for selector in re.findall(r"""\$\(\s*['"]([A-Za-z][A-Za-z0-9_-]*)['"]\s*\)""",j
     assert selector in ids,f"JS selector missing from HTML: {selector}"
 assert html.count('class="page ')==4,"Expected four pages"
 assert html.count('data-tab=')==4,"Expected four tabs"
+assert 'aria-expanded="false"' in html, "Navigation dock should start minimized"
+assert "is-collapsed" in js and "aria-expanded" in js, "Navigation dock must support expand/collapse"
+assert ".tab-dock.is-collapsed" in css, "Minimized dock styling is missing"
 assert "<iframe" not in html.lower(),"Chat must use the native bridge"
 for method in ["pickModel","getModelCatalog","getEngineSettings","getEngineStatus","loadModel","deleteModel","restartEngine","sendMessage","stopServer"]:
     assert f"'{method}'" in js or f'"{method}"' in js,f"Missing native call: {method}"
