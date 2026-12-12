@@ -21,7 +21,7 @@ body{min-height:100dvh}button,textarea{font:inherit}button{cursor:pointer}button
 /* RTL control center */
 html,body{direction:rtl;text-align:right}
 .topbar{direction:rtl}
-.menu-btn{margin-left:2px;margin-right:0;order:-1}
+.menu-btn{margin-left:0;margin-right:auto;order:10;flex-shrink:0}
 .brand{direction:rtl}
 .main{direction:rtl}
 .message.user{justify-content:flex-start}
